@@ -1,0 +1,551 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Tenant & User ──
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  plan      String   @default("FREE")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users       User[]
+  assessments Assessment[]
+  sessions    AssessmentSession[]
+  auditLogs   AuditLog[]
+
+  @@index([slug])
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  STAFF
+  VIEWER
+  EXAMINER
+  PARTICIPANT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  username     String
+  email        String?  @unique
+  passwordHash String
+  role         Role     @default(PARTICIPANT)
+  tenantId     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessions AssessmentSession[]
+  results  Result[]
+  consents Consent[]
+  reviews  AssessmentReview[]
+
+  @@unique([tenantId, username])
+  @@index([tenantId])
+  @@index([email])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  username  String
+  ip        String
+  success   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([username, createdAt])
+  @@index([ip, createdAt])
+}
+
+model ApiKey {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  keyHash   String   @unique
+  scopes    String[]
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+}
+
+// ── Assessment Catalog ──
+model AssessmentCategory {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  assessments Assessment[]
+}
+
+enum AssessmentDomain {
+  INTELLIGENCE
+  MECHANICAL_REASONING
+  PERSONALITY
+  CAREER
+  EDUCATION
+  WORKPLACE
+  OTHER
+}
+
+enum AssessmentStatus {
+  DRAFT
+  REVIEW
+  REVISION_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+model Assessment {
+  id               String            @id @default(cuid())
+  code             String            @unique
+  slug             String            @unique
+  name             String
+  domain           AssessmentDomain
+  description      String?
+  purpose          String?
+  audience         String?
+  categoryId       String?
+  tenantId         String?
+  status           AssessmentStatus  @default(DRAFT)
+  currentVersionId String?           @unique
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  category       AssessmentCategory? @relation(fields: [categoryId], references: [id])
+  tenant         Tenant?             @relation(fields: [tenantId], references: [id])
+  versions       AssessmentVersion[]
+  currentVersion AssessmentVersion?  @relation("CurrentVersion", fields: [currentVersionId], references: [id])
+
+  @@index([domain])
+  @@index([status])
+  @@index([categoryId])
+  @@index([tenantId])
+}
+
+model AssessmentVersion {
+  id                    String           @id @default(cuid())
+  assessmentId          String
+  version               String
+  methodologyVersion    String           @default("1.0")
+  scoringVersion        String           @default("1.0")
+  normVersion           String           @default("1.0")
+  interpretationVersion String           @default("1.0")
+  status                AssessmentStatus @default(DRAFT)
+  effectiveFrom         DateTime?
+  effectiveUntil        DateTime?
+  timeLimitMinutes      Int?
+  maxAttempts           Int?
+  passScore             Float?
+  disclaimer            String?          @db.Text
+  instructions          String?          @db.Text
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  assessment Assessment          @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  currentFor Assessment?         @relation("CurrentVersion")
+  sections   AssessmentSection[]
+  dimensions Dimension[]
+  scoringRules ScoringRule[]
+  normTables   NormTable[]
+  interpretationRules InterpretationRule[]
+  questions  Question[]
+  sessions   AssessmentSession[]
+  results    Result[]
+  reviews    AssessmentReview[]
+
+  @@unique([assessmentId, version])
+  @@index([assessmentId])
+  @@index([status])
+}
+
+model AssessmentSection {
+  id               String   @id @default(cuid())
+  versionId        String
+  name             String
+  description      String?
+  sequence         Int
+  timeLimitSeconds Int?
+  navigationPolicy String   @default("FREE")
+  randomizeQuestions Boolean @default(false)
+  createdAt        DateTime @default(now())
+
+  version   AssessmentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@unique([versionId, sequence])
+  @@index([versionId])
+}
+
+enum ResponseType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  LIKERT
+  RATING
+  IMAGE_CHOICE
+  MATRIX
+  TEXT
+  NUMERIC
+}
+
+enum StimulusType {
+  NONE
+  TEXT
+  IMAGE
+  AUDIO
+  VIDEO
+}
+
+model StimulusAsset {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  url       String
+  mimeType  String?
+  createdAt DateTime @default(now())
+
+  questions Question[]
+}
+
+model Question {
+  id                  String       @id @default(cuid())
+  versionId           String
+  sectionId           String
+  sequence            Int
+  prompt              String       @db.Text
+  stimulusType        StimulusType @default(NONE)
+  stimulusAssetId     String?
+  stimulusText        String?      @db.Text
+  responseType        ResponseType
+  required            Boolean      @default(true)
+  metadata            Json?
+  scoringReference    Json?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  version       AssessmentVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  section       AssessmentSection  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  stimulusAsset StimulusAsset?     @relation(fields: [stimulusAssetId], references: [id])
+  options       QuestionOption[]
+  answers       Answer[]
+
+  @@unique([sectionId, sequence])
+  @@index([versionId])
+  @@index([sectionId])
+}
+
+model QuestionOption {
+  id         String   @id @default(cuid())
+  questionId String
+  label      String
+  value      String
+  sequence   Int
+  isCorrect  Boolean  @default(false)
+  scoreValue Float?   @default(0)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, sequence])
+  @@index([questionId])
+}
+
+model Dimension {
+  id          String @id @default(cuid())
+  versionId   String
+  code        String
+  name        String
+  description String?
+  sequence    Int    @default(0)
+
+  version AssessmentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  resultDimensions ResultDimension[]
+  interpretationRules InterpretationRule[]
+
+  @@unique([versionId, code])
+  @@index([versionId])
+}
+
+model ScoringRule {
+  id       String @id @default(cuid())
+  versionId String
+  scope    String
+  dimensionCode String?
+  config   Json
+  priority Int    @default(0)
+
+  version AssessmentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId])
+}
+
+model NormTable {
+  id             String  @id @default(cuid())
+  versionId      String
+  population     String?
+  ageBand        String?
+  sexGroup       String?
+  educationGroup String?
+  rawScore       Float
+  standardScore  Float?
+  percentile     Float?
+  stenScore      Float?
+  tScore         Float?
+
+  version AssessmentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@index([versionId])
+  @@index([versionId, rawScore])
+}
+
+model InterpretationRule {
+  id          String  @id @default(cuid())
+  versionId   String
+  dimensionId String?
+  minScore    Float
+  maxScore    Float
+  category    String
+  summary     String  @db.Text
+  recommendations String? @db.Text
+  color       String?
+
+  version   AssessmentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  dimension Dimension?        @relation(fields: [dimensionId], references: [id])
+
+  @@index([versionId])
+  @@index([dimensionId])
+}
+
+model AssessmentReview {
+  id                  String   @id @default(cuid())
+  versionId           String
+  reviewerId          String
+  decision            String
+  comments            String?  @db.Text
+  reviewedAt          DateTime @default(now())
+  createdAt           DateTime @default(now())
+
+  version  AssessmentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  reviewer User              @relation(fields: [reviewerId], references: [id])
+
+  @@index([versionId])
+  @@index([reviewerId])
+}
+
+// ── Sessions & Answers ──
+enum SessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+  EXPIRED
+  SCORED
+}
+
+model AssessmentSession {
+  id                  String        @id @default(cuid())
+  userId              String
+  assessmentVersionId String
+  organizationId      String?
+  tenantId            String?
+  status              SessionStatus @default(IN_PROGRESS)
+  startedAt           DateTime      @default(now())
+  completedAt         DateTime?
+  expiresAt           DateTime?
+  progress            Float         @default(0)
+  metadata            Json?
+  consentAcceptedAt   DateTime?
+  consentVersion      String?
+
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessmentVersion AssessmentVersion @relation(fields: [assessmentVersionId], references: [id])
+  tenant            Tenant?           @relation(fields: [tenantId], references: [id])
+  organization      Organization?     @relation(fields: [organizationId], references: [id])
+  answers           Answer[]
+  result            Result?
+
+  @@index([userId])
+  @@index([assessmentVersionId])
+  @@index([tenantId])
+  @@index([status])
+}
+
+model Answer {
+  id               String   @id @default(cuid())
+  sessionId        String
+  questionId       String
+  response         Json
+  answeredAt       DateTime @default(now())
+  responseMetadata Json?
+  score            Float?
+
+  session  AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question Question          @relation(fields: [questionId], references: [id])
+
+  @@unique([sessionId, questionId])
+  @@index([sessionId])
+  @@index([questionId])
+}
+
+// ── Results ──
+model Result {
+  id                    String   @id @default(cuid())
+  sessionId             String   @unique
+  userId                String
+  assessmentVersionId   String
+  rawScore              Float?
+  derivedScore          Float?
+  standardScore         Float?
+  percentile            Float?
+  classification        String?
+  generatedAt           DateTime @default(now())
+  methodologySnapshot   Json
+  metadata              Json?
+
+  session           AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user              User              @relation(fields: [userId], references: [id])
+  assessmentVersion AssessmentVersion @relation(fields: [assessmentVersionId], references: [id])
+  dimensions        ResultDimension[]
+  report            Report?
+
+  @@index([userId])
+  @@index([assessmentVersionId])
+}
+
+model ResultDimension {
+  id                 String  @id @default(cuid())
+  resultId           String
+  dimensionId        String
+  rawScore           Float
+  standardizedScore  Float?
+  percentile         Float?
+  category           String?
+  interpretation     String? @db.Text
+
+  result    Result    @relation(fields: [resultId], references: [id], onDelete: Cascade)
+  dimension Dimension @relation(fields: [dimensionId], references: [id])
+
+  @@unique([resultId, dimensionId])
+  @@index([resultId])
+}
+
+model Report {
+  id        String   @id @default(cuid())
+  resultId  String   @unique
+  reportId  String   @unique
+  content   Json?
+  pdfUrl    String?
+  createdAt DateTime @default(now())
+
+  result Result @relation(fields: [resultId], references: [id], onDelete: Cascade)
+}
+
+// ── Organization / Campaign ──
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  tenantId  String?
+  createdAt DateTime @default(now())
+
+  campaigns Campaign[]
+  sessions  AssessmentSession[]
+
+  @@index([tenantId])
+}
+
+model Campaign {
+  id             String   @id @default(cuid())
+  organizationId String
+  assessmentId   String
+  name           String
+  status         String   @default("DRAFT")
+  startDate      DateTime?
+  endDate        DateTime?
+  createdAt      DateTime @default(now())
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  participants CampaignParticipant[]
+
+  @@index([organizationId])
+}
+
+model CampaignParticipant {
+  id         String   @id @default(cuid())
+  campaignId String
+  userId     String?
+  email      String
+  status     String   @default("INVITED")
+  invitedAt  DateTime @default(now())
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, email])
+  @@index([campaignId])
+}
+
+// ── Privacy & Audit ──
+model Consent {
+  id            String   @id @default(cuid())
+  userId        String
+  consentType   String
+  policyVersion String
+  acceptedAt    DateTime @default(now())
+  ip            String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  module    String
+  oldData   String?  @db.Text
+  newData   String?  @db.Text
+  ip        String?
+  method    String?
+  path      String?
+  userAgent String?
+  tenantId  String?
+  createdAt DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([createdAt])
+  @@index([action])
+}
+
+// ── Billing (Phase 2 placeholder) ──
+model Order {
+  id        String   @id @default(cuid())
+  userId    String
+  amount    Int
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  orderId   String   @unique
+  provider  String
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+}

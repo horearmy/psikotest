@@ -1,0 +1,121 @@
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+const prisma = new PrismaClient();
+
+async function main() {
+  const tenant = await prisma.tenant.upsert({
+    where: { slug: "demo" },
+    update: {},
+    create: { name: "Demo Organization", slug: "demo", plan: "FREE" },
+  });
+
+  const categories = [
+    { slug: "intelligence", name: "Intelligence" },
+    { slug: "mechanical", name: "Mechanical Reasoning" },
+    { slug: "personality", name: "Personality" },
+  ];
+  for (const c of categories) {
+    await prisma.assessmentCategory.upsert({ where: { slug: c.slug }, update: {}, create: c });
+  }
+  const catInt = await prisma.assessmentCategory.findUniqueOrThrow({ where: { slug: "intelligence" } });
+
+  const passwordHash = await bcrypt.hash("admin123", 12);
+  const existingAdmin = await prisma.user.findFirst({ where: { username: "admin", tenantId: tenant.id } });
+  if (!existingAdmin) {
+    await prisma.user.create({ data: { name: "Admin", username: "admin", email: "admin@psikotest.local", passwordHash, role: "ADMIN", tenantId: tenant.id } });
+  }
+
+  // Synthetic sample assessment to prove engine (no proprietary content)
+  const assessment = await prisma.assessment.upsert({
+    where: { code: "SAMPLE_CFIT" },
+    update: {},
+    create: {
+      code: "SAMPLE_CFIT",
+      slug: "cfit-sample",
+      name: "CFIT — Sample (Synthetic)",
+      domain: "INTELLIGENCE",
+      description: "Synthetic placeholder to validate configurable engine. Bukan instrumen CFIT resmi.",
+      purpose: "Validasi engine: sections, scoring, norm placeholder",
+      audience: "Internal testing",
+      categoryId: catInt.id,
+      tenantId: tenant.id,
+      status: "PUBLISHED",
+    },
+  });
+
+  const version = await prisma.assessmentVersion.upsert({
+    where: { assessmentId_version: { assessmentId: assessment.id, version: "1.0" } },
+    update: {},
+    create: {
+      assessmentId: assessment.id,
+      version: "1.0",
+      methodologyVersion: "1.0",
+      scoringVersion: "1.0",
+      normVersion: "1.0",
+      interpretationVersion: "1.0",
+      status: "PUBLISHED",
+      instructions: "Jawab sesuai instruksi. Sesi autosave.",
+      disclaimer: "Hasil bukan diagnosis klinis.",
+    },
+  });
+
+  await prisma.assessment.update({ where: { id: assessment.id }, data: { currentVersionId: version.id } });
+
+  const section = await prisma.assessmentSection.upsert({
+    where: { versionId_sequence: { versionId: version.id, sequence: 1 } },
+    update: {},
+    create: { versionId: version.id, name: "Section A — Demo", sequence: 1, timeLimitSeconds: 600, navigationPolicy: "FREE" },
+  });
+
+  const existingQ = await prisma.question.findFirst({ where: { versionId: version.id } });
+  if (!existingQ) {
+    for (let i = 1; i <= 5; i++) {
+      const q = await prisma.question.create({
+        data: {
+          versionId: version.id,
+          sectionId: section.id,
+          sequence: i,
+          prompt: `Sample question ${i}: pilih jawaban yang paling tepat (synthetic placeholder)`,
+          responseType: "SINGLE_CHOICE",
+          required: true,
+          scoringReference: { correctValue: "A", points: 1 },
+        },
+      });
+      await prisma.questionOption.createMany({
+        data: [
+          { questionId: q.id, label: "A", value: "A", sequence: 1, isCorrect: true, scoreValue: 1 },
+          { questionId: q.id, label: "B", value: "B", sequence: 2, isCorrect: false, scoreValue: 0 },
+          { questionId: q.id, label: "C", value: "C", sequence: 3, isCorrect: false, scoreValue: 0 },
+          { questionId: q.id, label: "D", value: "D", sequence: 4, isCorrect: false, scoreValue: 0 },
+        ],
+      });
+    }
+  }
+
+  const dim = await prisma.dimension.upsert({
+    where: { versionId_code: { versionId: version.id, code: "TOTAL" } },
+    update: {},
+    create: { versionId: version.id, code: "TOTAL", name: "Total Score", sequence: 1 },
+  });
+
+  await prisma.scoringRule.upsert({
+    where: { id: "seed-scoring-1" },
+    update: {},
+    create: { id: "seed-scoring-1", versionId: version.id, scope: "TOTAL", dimensionCode: "TOTAL", config: { type: "sum_correct", perCorrect: 1 }, priority: 0 },
+  });
+
+  await prisma.interpretationRule.upsert({
+    where: { id: "seed-interp-1" },
+    update: {},
+    create: { id: "seed-interp-1", versionId: version.id, dimensionId: dim.id, minScore: 0, maxScore: 2, category: "Low", summary: "Perlu pengembangan lebih lanjut", color: "#f59e0b" },
+  });
+  await prisma.interpretationRule.upsert({
+    where: { id: "seed-interp-2" },
+    update: {},
+    create: { id: "seed-interp-2", versionId: version.id, dimensionId: dim.id, minScore: 3, maxScore: 5, category: "Average-High", summary: "Capaian baik untuk sampel", color: "#10b981" },
+  });
+
+  console.log("Seed completed: tenant demo, admin/admin123, cfit-sample v1.0");
+}
+
+main().catch((e) => { console.error(e); process.exit(1); }).finally(async () => prisma.$disconnect());

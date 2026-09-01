@@ -1,0 +1,51 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireAuth, logAudit } from "@/lib/api-guard";
+
+export const POST = requireAuth()(async (req, session) => {
+  const { assessmentSlug, consentVersion } = await req.json();
+  if (!assessmentSlug) return NextResponse.json({ error: "assessmentSlug wajib" }, { status: 400 });
+
+  const assessment = await prisma.assessment.findUnique({ where: { slug: assessmentSlug } });
+  if (!assessment || !assessment.currentVersionId) return NextResponse.json({ error: "Assessment tidak ditemukan/belum published" }, { status: 404 });
+
+  const version = await prisma.assessmentVersion.findUnique({ where: { id: assessment.currentVersionId } });
+  if (!version) return NextResponse.json({ error: "Version tidak ditemukan" }, { status: 404 });
+
+  const existing = await prisma.assessmentSession.findFirst({
+    where: { userId: session.id, assessmentVersionId: version.id, status: { in: ["IN_PROGRESS", "COMPLETED"] } },
+    orderBy: { startedAt: "desc" },
+  });
+  if (existing && existing.status === "IN_PROGRESS") {
+    return NextResponse.json({ session: existing, resumed: true });
+  }
+
+  const expiresAt = version.timeLimitMinutes ? new Date(Date.now() + version.timeLimitMinutes * 60 * 1000) : null;
+
+  const created = await prisma.assessmentSession.create({
+    data: {
+      userId: session.id,
+      assessmentVersionId: version.id,
+      tenantId: session.tenantId,
+      status: "IN_PROGRESS",
+      expiresAt,
+      consentVersion: consentVersion ?? "1.0",
+      consentAcceptedAt: new Date(),
+      progress: 0,
+    },
+  });
+
+  await logAudit(session, "SESSION_CREATED", "ASSESSMENT_SESSION", { newData: { sessionId: created.id, assessmentSlug } }, req as NextRequest);
+
+  return NextResponse.json({ session: created }, { status: 201 });
+});
+
+export const GET = requireAuth()(async (req, session) => {
+  const sessions = await prisma.assessmentSession.findMany({
+    where: { userId: session.id },
+    include: { assessmentVersion: { include: { assessment: true } } },
+    orderBy: { startedAt: "desc" },
+    take: 20,
+  });
+  return NextResponse.json(sessions);
+});
