@@ -57,9 +57,11 @@ function addSecurityHeaders(res: NextResponse): NextResponse {
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.headers.set("Content-Security-Policy", "default-src 'self'");
   if (process.env.NODE_ENV === "production") {
+    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; font-src 'self' data:");
     res.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
+  } else {
+    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; font-src 'self' data:");
   }
   return res;
 }
@@ -68,7 +70,7 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const ip = clientIp(req);
 
-  const PUBLIC_PATHS = ["/", "/login", "/api/auth/login", "/assessment"];
+  const PUBLIC_PATHS = ["/", "/login", "/superadmin/login", "/api/auth/login", "/api/auth/superadmin-login", "/assessment"];
   const isPublicApi = pathname.startsWith("/api/auth");
   const isPublicPage = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/")) || pathname === "/";
 
@@ -92,7 +94,7 @@ export async function middleware(req: NextRequest) {
   const token = req.cookies.get("app_token")?.value;
   if (!token) {
     if (pathname.startsWith("/api/")) return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.json({ error: "Unauthorized" }, { status: 401 })));
-    return NextResponse.redirect(new URL("/login", req.url));
+    return NextResponse.redirect(new URL(pathname.startsWith("/superadmin") ? "/superadmin/login" : "/login", req.url));
   }
 
   try {
@@ -100,10 +102,10 @@ export async function middleware(req: NextRequest) {
     return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.next()));
   } catch {
     if (pathname.startsWith("/api/")) return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.json({ error: "Unauthorized" }, { status: 401 })));
-    return NextResponse.redirect(new URL("/login", req.url));
+    return NextResponse.redirect(new URL(pathname.startsWith("/superadmin") ? "/superadmin/login" : "/login", req.url));
   }
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/dashboard/:path*", "/admin/:path*", "/assessment/:path*", "/professional/:path*", "/about/:path*", "/pricing/:path*", "/organization/:path*", "/", "/login"],
+  matcher: ["/api/:path*", "/dashboard/:path*", "/admin/:path*", "/assessment/:path*", "/professional/:path*", "/about/:path*", "/pricing/:path*", "/organization/:path*", "/superadmin/:path*", "/superadmin", "/superadmin/login", "/", "/login"],
 };

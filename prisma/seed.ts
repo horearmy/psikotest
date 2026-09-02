@@ -25,6 +25,12 @@ async function main() {
     await prisma.user.create({ data: { name: "Admin", username: "admin", email: "admin@psikotest.local", passwordHash, role: "ADMIN", tenantId: tenant.id } });
   }
 
+  const superHash = await bcrypt.hash("superadmin123", 12);
+  const existingSuper = await prisma.user.findFirst({ where: { username: "superadmin" } });
+  if (!existingSuper) {
+    await prisma.user.create({ data: { name: "Super Admin", username: "superadmin", email: "superadmin@psikotest.local", passwordHash: superHash, role: "SUPER_ADMIN", tenantId: null } });
+  }
+
   // Synthetic sample assessment to prove engine (no proprietary content)
   const assessment = await prisma.assessment.upsert({
     where: { code: "SAMPLE_CFIT" },

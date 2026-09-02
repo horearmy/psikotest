@@ -17,6 +17,9 @@ export async function POST(req: NextRequest) {
     await prisma.loginAttempt.create({ data: { username, ip, success: false } });
     return NextResponse.json({ error: "Username atau password salah" }, { status: 401 });
   }
+  if (user.role === "SUPER_ADMIN") {
+    return NextResponse.json({ error: "Gunakan Portal Superadmin untuk login superadmin" }, { status: 403 });
+  }
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) {
     await prisma.loginAttempt.create({ data: { username, ip, success: false } });

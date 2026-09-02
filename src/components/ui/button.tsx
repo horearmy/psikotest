@@ -7,12 +7,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-slate-900 text-white hover:bg-slate-800",
+        default: "bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700 shadow-md",
         destructive: "bg-red-600 text-white hover:bg-red-700",
-        outline: "border border-slate-200 bg-white hover:bg-slate-50",
-        secondary: "bg-slate-100 text-slate-900 hover:bg-slate-200",
-        ghost: "hover:bg-slate-100",
-        link: "text-slate-900 underline-offset-4 hover:underline",
+        outline: "border border-violet-200 bg-white hover:bg-violet-50 text-violet-700",
+        secondary: "bg-violet-100 text-violet-900 hover:bg-violet-200",
+        ghost: "hover:bg-violet-50 text-slate-600",
+        link: "text-violet-700 underline-offset-4 hover:underline",
       },
       size: {
         default: "h-10 px-4 py-2",

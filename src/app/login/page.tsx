@@ -33,7 +33,7 @@ export default function LoginPage() {
     }
   }
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#fcfcf9] p-4">
+    <div className="relative flex min-h-screen items-center justify-center bg-[#fcfcf9] p-4">
       <Card className="w-full max-w-sm">
         <CardHeader><CardTitle>Login</CardTitle><CardDescription>Masuk untuk melanjutkan asesmen</CardDescription></CardHeader>
         <CardContent>
@@ -45,6 +45,7 @@ export default function LoginPage() {
           </form>
         </CardContent>
       </Card>
+      <a href="/superadmin/login" className="absolute bottom-4 right-5 text-xs text-slate-500 hover:text-slate-900">Portal Superadmin</a>
     </div>
   );
 }
