@@ -26,7 +26,8 @@ export async function scoreSession({ sessionId }: ScoringInput) {
   for (const ans of session.answers) {
     const q = ans.question;
     const resp = ans.response as unknown;
-    const scoringRef = q.scoringReference as { correctValue?: string; points?: number } | null;
+    const scoringRef = q.scoringReference as { correctValue?: string; points?: number; rubric?: string; maxScore?: number; status?: string } | null;
+    const meta = q.metadata as { group?: string; scoringMode?: string } | null;
     let points = 0;
 
     if (q.responseType === "SINGLE_CHOICE" || q.responseType === "TRUE_FALSE" || q.responseType === "IMAGE_CHOICE") {
@@ -42,12 +43,24 @@ export async function scoreSession({ sessionId }: ScoringInput) {
       }
     } else if (q.responseType === "LIKERT" || q.responseType === "RATING" || q.responseType === "NUMERIC") {
       const num = typeof resp === "number" ? resp : Number((resp as { value?: unknown })?.value ?? resp);
-      if (!Number.isNaN(num)) points = num;
+      if (!Number.isNaN(num)) {
+        const clamped = Math.max(0, Math.min(100, num));
+        const maxScore = scoringRef?.maxScore ? Number(scoringRef.maxScore) : 5;
+        points = Math.min(clamped, maxScore);
+      }
+    } else if (q.responseType === "TEXT") {
+      if (meta?.scoringMode === "ge_semantic" || scoringRef?.rubric) {
+        points = 0;
+      } else {
+        points = 0;
+      }
     }
 
-    // reverse scoring handled via scoringRules if configured
     rawScore += points;
-    // distribute to dimension if scoringRule maps question -> dimension (simplified: TOTAL)
+    const group = meta?.group;
+    if (group && dimensionScores.has(group)) {
+      dimensionScores.set(group, (dimensionScores.get(group) ?? 0) + points);
+    }
     if (dimensionScores.has("TOTAL")) dimensionScores.set("TOTAL", (dimensionScores.get("TOTAL") ?? 0) + points);
   }
 
@@ -78,10 +91,29 @@ export async function scoreSession({ sessionId }: ScoringInput) {
 
   const existing = await prisma.result.findUnique({ where: { sessionId } });
   if (existing) {
-    return prisma.result.update({
+    await prisma.resultDimension.deleteMany({ where: { resultId: existing.id } });
+    const updated = await prisma.result.update({
       where: { sessionId },
       data: { rawScore, standardScore, percentile, classification, methodologySnapshot, assessmentVersionId: version.id, userId: session.userId },
     });
+    for (const [code, score] of dimensionScores) {
+      const dimension = version.dimensions.find((d) => d.code === code);
+      if (!dimension) continue;
+      const rule = version.interpretationRules.find((r) => r.dimensionId === dimension.id && score >= r.minScore && score <= r.maxScore);
+      await prisma.resultDimension.create({
+        data: {
+          resultId: updated.id,
+          dimensionId: dimension.id,
+          rawScore: score,
+          standardizedScore: code === "TOTAL" ? standardScore : undefined,
+          percentile: code === "TOTAL" ? percentile : undefined,
+          category: rule?.category,
+          interpretation: rule?.summary,
+        },
+      });
+    }
+    await prisma.assessmentSession.update({ where: { id: sessionId }, data: { status: "SCORED", completedAt: new Date() } });
+    return updated;
   }
 
   const result = await prisma.result.create({
@@ -97,20 +129,24 @@ export async function scoreSession({ sessionId }: ScoringInput) {
     },
   });
 
-  for (const [code, score] of dimensionScores) {
-    const dimension = version.dimensions.find((d) => d.code === code);
-    if (!dimension) continue;
-    const rule = version.interpretationRules.find((r) => r.dimensionId === dimension.id && score >= r.minScore && score <= r.maxScore);
-    await prisma.resultDimension.create({
-      data: {
-        resultId: result.id,
-        dimensionId: dimension.id,
-        rawScore: score,
-        standardizedScore: code === "TOTAL" ? standardScore : undefined,
-        percentile: code === "TOTAL" ? percentile : undefined,
-        category: rule?.category,
-        interpretation: rule?.summary,
-      },
+  if (dimensionScores.size > 0) {
+    await prisma.resultDimension.createMany({
+      data: Array.from(dimensionScores.entries())
+        .map(([code, score]) => {
+          const dimension = version.dimensions.find((d) => d.code === code);
+          if (!dimension) return null;
+          const rule = version.interpretationRules.find((r) => r.dimensionId === dimension.id && score >= r.minScore && score <= r.maxScore);
+          return {
+            resultId: result.id,
+            dimensionId: dimension.id,
+            rawScore: score,
+            standardizedScore: code === "TOTAL" ? standardScore : undefined,
+            percentile: code === "TOTAL" ? percentile : undefined,
+            category: rule?.category,
+            interpretation: rule?.summary,
+          };
+        })
+        .filter(Boolean) as never[],
     });
   }
 

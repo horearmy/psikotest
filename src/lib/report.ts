@@ -22,27 +22,41 @@ export async function generateReportPdf(data: {
     y -= (opts.size ?? 10) + 6;
   };
 
-  draw("PSIKOTEST — Psychological Assessment Report", { size: 14, f: bold, color: rgb(0.12, 0.23, 0.37) });
-  draw(`Report ID: ${data.reportId}`, { size: 8, color: rgb(0.4, 0.4, 0.4) });
-  draw(`Generated: ${data.generatedAt}`, { size: 8, color: rgb(0.4, 0.4, 0.4) });
+  draw("PSIKOTEST — Psychological Assessment Report", { size: 16, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw(`Report ID: ${data.reportId} • Verifikasi di /reports/${data.reportId}`, { size: 7, color: rgb(0.4, 0.4, 0.4) });
+  draw(`Generated: ${data.generatedAt}`, { size: 7, color: rgb(0.4, 0.4, 0.4) });
   y -= 8;
-  draw(`Participant: ${data.participant}`, { size: 10, f: bold });
-  draw(`Assessment: ${data.assessmentName}`, { size: 10 });
-  draw(`Raw Score: ${data.rawScore ?? "-"}`, { size: 10 });
+  const coverH = 70;
+  page.drawRectangle({ x: 40, y: y - coverH + 20, width: 515, height: coverH, color: rgb(0.97, 0.95, 1), borderColor: rgb(0.91, 0.87, 0.99), borderWidth: 1 });
+  page.drawText("COVER", { x: 50, y: y - 5, size: 8, font: bold, color: rgb(0.42, 0.15, 0.85) });
+  page.drawText(data.assessmentName, { x: 50, y: y - 20, size: 11, font: bold });
+  page.drawText(`Peserta: ${data.participant}`, { x: 50, y: y - 35, size: 9, font });
+  y -= coverH + 8;
+
+  draw("ADMINISTRATION", { size: 9, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw(`Participant: ${data.participant}`, { size: 9 });
+  draw(`Assessment: ${data.assessmentName}`, { size: 9 });
+  y -= 4;
+  draw("SCORE SUMMARY", { size: 11, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw(`Raw Score: ${data.rawScore ?? "-"}`, { size: 10, f: bold });
   draw(`Classification: ${data.classification ?? "-"}`, { size: 10 });
-  y -= 8;
-  draw("Dimension Results", { size: 11, f: bold });
+  y -= 4;
+  draw("Dimension Results", { size: 10, f: bold });
   for (const d of data.dimensions) {
     draw(`${d.code} — ${d.name}: ${d.raw} ${d.category ? `(${d.category})` : ""}`, { size: 9 });
   }
-  y -= 8;
-  draw("Methodology Snapshot", { size: 11, f: bold });
-  const meth = JSON.stringify(data.methodology, null, 2).slice(0, 800);
-  for (const line of meth.split("\n")) draw(line, { size: 7, color: rgb(0.3, 0.3, 0.3) });
-
-  y -= 12;
-  draw("Disclaimer: Hasil asesmen bukan diagnosis klinis. Konsultasikan dengan profesional berlisensi.", { size: 7, color: rgb(0.6, 0.2, 0.2) });
-  draw("Verification: validasi Report ID di platform untuk memastikan keaslian.", { size: 7, color: rgb(0.4, 0.4, 0.4) });
+  y -= 6;
+  draw("Methodology Snapshot", { size: 10, f: bold });
+  const meth = JSON.stringify(data.methodology, null, 2).slice(0, 700);
+  for (const line of meth.split("\n")) { if (y < 50) break; draw(line, { size: 6, color: rgb(0.3, 0.3, 0.3) }); }
+  y -= 6;
+  if (y < 80) { const p2 = pdf.addPage([595, 842]); y = 800; void p2; }
+  draw("LIMITATIONS & DISCLAIMER", { size: 9, f: bold, color: rgb(0.85, 0.45, 0) });
+  draw("Hasil bukan diagnosis klinis. Interpretasi mengikuti norma resmi instrumen.", { size: 7 });
+  draw("Gunakan bersama profesional untuk keputusan penting.", { size: 7 });
+  y -= 4;
+  draw("VERIFICATION", { size: 9, f: bold });
+  draw(`Report ID ${data.reportId} — verifikasi keaslian di platform.`, { size: 7, color: rgb(0.4, 0.4, 0.4) });
 
   return await pdf.save();
 }

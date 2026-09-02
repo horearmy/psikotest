@@ -3,12 +3,16 @@ import { getSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { BarChart } from "@/components/charts/bar-chart";
+import { Card, CardContent } from "@/components/ui/card";
 import { getRecommendations, explainResult } from "@/features/recommendation/engine";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { ResultScore } from "@/components/result/result-score";
+import { ScoreChart } from "@/components/result/score-chart";
+import { StrengthCard } from "@/components/result/strength-card";
+import { DevelopmentCard } from "@/components/result/development-card";
+import { RecommendationCard } from "@/components/result/recommendation-card";
+import { ValidityCard } from "@/components/result/validity-card";
+import { AssessmentMetadata } from "@/components/result/assessment-metadata";
+import { ShareResult } from "@/components/result/share-result";
 
 export default async function ResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -16,44 +20,96 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
   if (!session) redirect("/login");
   const result = await prisma.result.findUnique({
     where: { id },
-    include: { assessmentVersion: { include: { assessment: true } }, dimensions: { include: { dimension: true } } },
+    include: {
+      assessmentVersion: { include: { assessment: true } },
+      dimensions: { include: { dimension: true } },
+      session: { include: { user: true, assessmentVersion: { include: { sections: { include: { questions: true } } } } } },
+    },
   });
   if (!result || result.userId !== session.id) redirect("/dashboard");
+
+  const totalQuestions = result.session.assessmentVersion.sections.reduce((a, s) => a + s.questions.length, 0);
+  const answered = result.session.progress ? Math.round((result.session.progress / 100) * totalQuestions) : result.dimensions.reduce((a, d) => a + d.rawScore, 0);
+  const strengths = result.classification === "Average-High" ? ["Kemampuan analitis baik", "Cepat memahami pola", "Problem solving kuat"] : [];
+  const developments = result.classification === "Low" ? ["Perlu latihan pola rutin", "Tingkatkan kecepatan pemrosesan"] : ["Konsistensi pada soal kompleks"];
+  const recommendations = result.dimensions.flatMap((d) => getRecommendations(d.dimension.code, d.rawScore, d.category));
+
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-[#f8f7ff]">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
-        <Badge variant="secondary">{result.assessmentVersion.assessment.name}</Badge>
-        <h1 className="mt-2 text-2xl font-bold">Hasil Asesmen</h1>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
-          <Card><CardHeader><CardTitle className="text-sm">Raw Score</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{result.rawScore ?? "-"}</CardContent></Card>
-          <Card><CardHeader><CardTitle className="text-sm">Standard Score</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{result.standardScore ?? "-"}</CardContent></Card>
-          <Card><CardHeader><CardTitle className="text-sm">Percentile</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{result.percentile ?? "-"}</CardContent></Card>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+        <div className="sticky top-[68px] z-10 -mx-4 mb-6 flex gap-2 overflow-x-auto border-b border-violet-100 bg-white/80 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-full sm:border sm:px-2">
+          <a href="#ringkasan" className="rounded-full bg-violet-600 px-3 py-1.5 text-xs font-medium text-white">Ringkasan</a>
+          <a href="#skor" className="rounded-full px-3 py-1.5 text-xs hover:bg-violet-50">Skor</a>
+          <a href="#analisis" className="rounded-full px-3 py-1.5 text-xs hover:bg-violet-50">Analisis</a>
+          <a href="#rekomendasi" className="rounded-full px-3 py-1.5 text-xs hover:bg-violet-50">Rekomendasi</a>
         </div>
-        {result.classification && <div className="mt-4 text-sm">Klasifikasi: <Badge>{result.classification}</Badge></div>}
-        <div className="mt-6">
-          <h2 className="font-medium">Dimension Profile</h2>
-          <BarChart data={result.dimensions.map((d) => ({ label: d.dimension.code, value: d.rawScore, max: 5 }))} />
-          <div className="mt-3 grid gap-3">
-            {result.dimensions.map((d) => (
-              <Card key={d.id}><CardContent className="flex items-center justify-between p-4">
-                <div><div className="text-sm font-medium">{d.dimension.name} ({d.dimension.code})</div><div className="text-xs text-slate-500">{d.category ?? "-"} · {d.interpretation ?? ""}</div>
-                  <div className="mt-1 text-xs text-slate-600">{explainResult(d.rawScore, d.category)}</div>
-                  <ul className="mt-1 list-disc pl-4 text-xs text-slate-600">{getRecommendations(d.dimension.code, d.rawScore, d.category).map((r) => <li key={r}>{r}</li>)}</ul>
-                </div>
-                <div className="text-lg font-semibold">{d.rawScore}</div>
-              </CardContent></Card>
-            ))}
+
+        <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
+          <div className="space-y-6">
+            <ResultScore score={result.rawScore} category={result.classification} instrument={result.assessmentVersion.assessment.name} />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ShareResult resultId={result.id} title={`${result.assessmentVersion.assessment.name} — ${result.classification ?? ""}`} />
+              <div className="rounded-2xl border border-violet-100 bg-white p-4 text-center">
+                <div className="text-xs font-semibold tracking-widest text-violet-600">STANDARD SCORE</div>
+                <div className="mt-1 text-2xl font-bold">{result.standardScore ?? "-"}</div>
+                <div className="text-xs text-slate-500">Percentile {result.percentile ?? "-"}</div>
+              </div>
+            </div>
+
+            <section id="ringkasan" className="rounded-2xl border border-violet-100 bg-white p-6">
+              <h2 className="text-lg font-semibold">Ringkasan</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">{explainResult(result.rawScore ?? 0, result.classification)} {result.dimensions[0]?.interpretation ?? ""}</p>
+            </section>
+
+            <section id="skor" className="rounded-2xl border border-violet-100 bg-white p-6">
+              <h2 className="text-lg font-semibold">Profil Kemampuan</h2>
+              <div className="mt-4">
+                <ScoreChart data={result.dimensions.map((d) => ({ label: `${d.dimension.name} (${d.dimension.code})`, value: d.rawScore, max: 5 }))} />
+              </div>
+            </section>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <StrengthCard items={strengths} />
+              <DevelopmentCard items={developments} />
+            </div>
+
+            <section id="rekomendasi">
+              <RecommendationCard items={recommendations} />
+            </section>
+
+            <div className="rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 p-6 text-white">
+              <h3 className="font-semibold">Ingin memahami lebih mendalam?</h3>
+              <p className="mt-1 text-sm text-violet-100">Lihat laporan lengkap dengan methodology snapshot & validitas.</p>
+              <a href={`/api/v1/results/${result.id}/export`} className="mt-3 inline-flex rounded-full bg-white px-4 py-2 text-sm font-medium text-violet-700">Lihat Laporan Lengkap</a>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <section id="analisis" className="space-y-4">
+              <ValidityCard total={totalQuestions || 5} answered={answered || result.dimensions[0]?.rawScore || 0} duration={result.session.expiresAt ? `${Math.round((new Date(result.session.expiresAt).getTime() - new Date(result.session.startedAt).getTime()) / 60000)} menit` : undefined} />
+              <AssessmentMetadata
+                data={{
+                  name: result.assessmentVersion.assessment.name,
+                  participant: session.name,
+                  idPeserta: `PST-2026-${result.id.slice(0, 8).toUpperCase()}`,
+                  instrument: result.assessmentVersion.assessment.code,
+                  tanggal: new Date(result.generatedAt).toLocaleDateString("id-ID"),
+                  durasi: result.session.completedAt ? `${Math.round((new Date(result.session.completedAt).getTime() - new Date(result.session.startedAt).getTime()) / 60000)} menit` : "-",
+                  status: result.session.status,
+                }}
+              />
+              <Card className="rounded-2xl">
+                <CardContent className="p-4 text-xs">
+                  <div className="font-semibold">Report ID: {result.id}</div>
+                  <div className="text-slate-500">Generated {new Date(result.generatedAt).toLocaleString("id-ID")}</div>
+                  <div className="mt-2 rounded-xl bg-amber-50 p-3 text-amber-800">Skor bukan diagnosis. Methodology: {(result.methodologySnapshot as { scoringVersion?: string })?.scoringVersion ?? "-"}</div>
+                </CardContent>
+              </Card>
+            </section>
           </div>
         </div>
-        <div className="mt-4 flex gap-2">
-          <Button asChild variant="outline"><a href={`/api/v1/results/${result.id}/export`}>Export CSV</a></Button>
-          <Button asChild><Link href={`/api/v1/reports`} onClick={(e) => { e.preventDefault(); fetch("/api/v1/reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resultId: result.id }) }).then((r) => r.blob()).then((b) => { const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href = u; a.download = `report-${result.id}.pdf`; a.click(); }); }}>Download PDF</Link></Button>
-        </div>
-        <Card className="mt-6 bg-amber-50">
-          <CardContent className="p-4 text-xs text-amber-800">Disclaimer: Skor bukan diagnosis. Methodology snapshot: {JSON.stringify(result.methodologySnapshot)}</CardContent>
-        </Card>
-        <div className="mt-6 text-xs text-slate-400">Report ID: {result.id} · Generated {new Date(result.generatedAt).toLocaleString("id-ID")}</div>
       </main>
       <SiteFooter />
     </div>

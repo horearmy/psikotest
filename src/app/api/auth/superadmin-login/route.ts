@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { signToken } from "@/lib/auth";
 import { SignJWT, jwtVerify } from "jose";
 
-const secret = new TextEncoder().encode(process.env.AUTH_SECRET || "dev-secret-min-32-chars-please-change-in-prod-123456");
+if (!process.env.AUTH_SECRET) throw new Error("AUTH_SECRET required");
+const secret = new TextEncoder().encode(process.env.AUTH_SECRET);
 const superSecret = process.env.SUPERADMIN_SECRET || "superadmin-secret-dev-please-change";
 
 async function signSessionToken(data: Record<string, unknown>) {
@@ -17,7 +18,14 @@ export async function POST(req: NextRequest) {
 
   if (step === 1) {
     const { secretKey } = body;
-    if (!secretKey || secretKey !== superSecret) {
+    if (!secretKey || String(secretKey).length !== superSecret.length) {
+      await new Promise((r) => setTimeout(r, 500));
+      return NextResponse.json({ error: "Secret key salah" }, { status: 401 });
+    }
+    let ok = 0;
+    for (let i = 0; i < superSecret.length; i++) ok |= superSecret.charCodeAt(i) ^ String(secretKey).charCodeAt(i);
+    if (ok !== 0) {
+      await new Promise((r) => setTimeout(r, 500));
       return NextResponse.json({ error: "Secret key salah" }, { status: 401 });
     }
     const sessionToken = await signSessionToken({ purpose: "sa-step1", ok: true });
@@ -41,11 +49,39 @@ export async function POST(req: NextRequest) {
     const ok = await bcrypt.compare(String(password), user.passwordHash);
     if (!ok) return NextResponse.json({ error: "Username atau password salah" }, { status: 401 });
 
+    if (user.totpEnabled && user.totpSecret) {
+      const mfaToken = await signSessionToken({ purpose: "sa-mfa", userId: user.id });
+      return NextResponse.json({ mfaRequired: true, mfaToken });
+    }
+
     const token = await signToken({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: null });
     const res = NextResponse.json({ success: true });
     res.cookies.set("app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
     res.cookies.set("csrf_token", crypto.randomUUID().replaceAll("-", ""), { httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" });
     return res;
+  }
+
+  if (step === 3) {
+    const { mfaToken, code } = body;
+    if (!mfaToken || !code) return NextResponse.json({ error: "MFA token dan code wajib" }, { status: 400 });
+    try {
+      const { payload } = await jwtVerify(mfaToken, secret);
+      if (payload.purpose !== "sa-mfa" || !payload.userId) throw new Error();
+      const userId = String(payload.userId);
+      const user = await prisma.user.findUnique({ where: { id: userId } });
+      if (!user || !user.totpSecret) return NextResponse.json({ error: "MFA tidak dikonfigurasi" }, { status: 400 });
+      const OTPAuth = await import("otpauth");
+      const totp = new OTPAuth.TOTP({ issuer: "Psikotest", label: user.username, algorithm: "SHA1", digits: 6, period: 30, secret: OTPAuth.Secret.fromBase32(user.totpSecret) });
+      const delta = totp.validate({ token: String(code).replace(/\s/g, ""), window: 1 });
+      if (delta === null) return NextResponse.json({ error: "Kode MFA salah" }, { status: 401 });
+      const token = await signToken({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: null });
+      const res = NextResponse.json({ success: true });
+      res.cookies.set("app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
+      res.cookies.set("csrf_token", crypto.randomUUID().replaceAll("-", ""), { httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" });
+      return res;
+    } catch {
+      return NextResponse.json({ error: "MFA sesi tidak valid" }, { status: 401 });
+    }
   }
 
   return NextResponse.json({ error: "Step tidak valid" }, { status: 400 });

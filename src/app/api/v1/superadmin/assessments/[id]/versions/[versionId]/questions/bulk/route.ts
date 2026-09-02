@@ -21,6 +21,10 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
   const sectionId = form.get("sectionId") as string | null;
 
   if (!file) return NextResponse.json({ error: "File CSV wajib (field file)" }, { status: 400 });
+  if (file.size > 2 * 1024 * 1024) return NextResponse.json({ error: "File terlalu besar (maks 2MB)" }, { status: 400 });
+  if (!file.name.toLowerCase().endsWith(".csv") && file.type !== "text/csv" && !file.type.includes("csv")) {
+    return NextResponse.json({ error: "File harus CSV" }, { status: 400 });
+  }
 
   let targetSectionId = sectionId;
   if (!targetSectionId) {
@@ -102,6 +106,13 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
       for (const row of toCreate) {
         let stimulusAssetId: string | null = null;
         if (row.stimulusUrl) {
+          try {
+            const u = new URL(row.stimulusUrl);
+            if (!["http:", "https:"].includes(u.protocol)) throw new Error("Invalid protocol");
+            if (u.hostname === "169.254.169.254" || u.hostname === "metadata.google.internal") throw new Error("Blocked host");
+          } catch {
+            throw new Error(`Baris ${row.sequence}: stimulusUrl tidak valid`);
+          }
           const asset = await tx.stimulusAsset.create({ data: { key: `stim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, url: row.stimulusUrl, mimeType: "image/*" } });
           stimulusAssetId = asset.id;
         }
@@ -143,6 +154,9 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
     return NextResponse.json({ count: created.length, questions: created }, { status: 201 });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
-    return NextResponse.json({ error: msg }, { status: 400 });
+    if (msg.includes("Unique constraint") || msg.includes("duplicate")) {
+      return NextResponse.json({ error: "Duplicate sequence terdeteksi" }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Gagal import CSV" }, { status: 400 });
   }
 });

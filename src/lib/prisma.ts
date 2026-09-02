@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "async_hooks";
 
 const tenantStore = new AsyncLocalStorage<string | null>();
 
-const TENANT_SCOPED = new Set(["User", "Assessment", "AssessmentSession", "AuditLog"]);
+const TENANT_SCOPED = new Set(["User", "Assessment", "AssessmentSession", "AuditLog", "Result", "Answer", "Organization", "Campaign", "ApiKey"]);
 
 function createPrismaClient() {
   return new PrismaClient().$extends({
@@ -12,8 +12,12 @@ function createPrismaClient() {
         async findMany({ model, args, query }) {
           if (TENANT_SCOPED.has(model)) {
             const tenantId = tenantStore.getStore();
-            if (tenantId && model !== "User") {
-              args.where = { ...args.where, tenantId };
+            if (tenantId) {
+              if (args.where && typeof args.where === "object" && "OR" in (args.where as Record<string, unknown>)) {
+                args.where = { AND: [{ tenantId }, args.where as Record<string, unknown>] } as unknown as typeof args.where;
+              } else {
+                args.where = { ...args.where, tenantId };
+              }
             }
           }
           return query(args);
@@ -21,7 +25,29 @@ function createPrismaClient() {
         async findFirst({ model, args, query }) {
           if (TENANT_SCOPED.has(model)) {
             const tenantId = tenantStore.getStore();
-            if (tenantId && model !== "User") {
+            if (tenantId) {
+              if (args.where && typeof args.where === "object" && "OR" in (args.where as Record<string, unknown>)) {
+                args.where = { AND: [{ tenantId }, args.where as Record<string, unknown>] } as unknown as typeof args.where;
+              } else {
+                args.where = { ...args.where, tenantId };
+              }
+            }
+          }
+          return query(args);
+        },
+        async findUnique({ model, args, query }) {
+          if (TENANT_SCOPED.has(model)) {
+            const tenantId = tenantStore.getStore();
+            if (tenantId) {
+              args.where = { ...args.where, tenantId };
+            }
+          }
+          return query(args);
+        },
+        async findUniqueOrThrow({ model, args, query }) {
+          if (TENANT_SCOPED.has(model)) {
+            const tenantId = tenantStore.getStore();
+            if (tenantId) {
               args.where = { ...args.where, tenantId };
             }
           }
@@ -30,8 +56,12 @@ function createPrismaClient() {
         async count({ model, args, query }) {
           if (TENANT_SCOPED.has(model)) {
             const tenantId = tenantStore.getStore();
-            if (tenantId && model !== "User") {
-              args.where = { ...args.where, tenantId };
+            if (tenantId) {
+              if (args.where && typeof args.where === "object" && "OR" in (args.where as Record<string, unknown>)) {
+                args.where = { AND: [{ tenantId }, args.where as Record<string, unknown>] } as unknown as typeof args.where;
+              } else {
+                args.where = { ...args.where, tenantId };
+              }
             }
           }
           return query(args);
@@ -39,8 +69,14 @@ function createPrismaClient() {
         async create({ model, args, query }) {
           if (TENANT_SCOPED.has(model)) {
             const tenantId = tenantStore.getStore();
-            if (tenantId && !("tenantId" in (args.data as Record<string, unknown>))) {
-              (args.data as Record<string, unknown>).tenantId = tenantId;
+            if (tenantId) {
+              const data = args.data as Record<string, unknown>;
+              if ("tenantId" in data && data.tenantId !== tenantId) {
+                throw new Error("Tenant mismatch");
+              }
+              if (!("tenantId" in data)) {
+                data.tenantId = tenantId;
+              }
             }
           }
           return query(args);
@@ -48,7 +84,16 @@ function createPrismaClient() {
         async update({ model, args, query }) {
           if (TENANT_SCOPED.has(model)) {
             const tenantId = tenantStore.getStore();
-            if (tenantId && model !== "User") {
+            if (tenantId) {
+              args.where = { ...args.where, tenantId };
+            }
+          }
+          return query(args);
+        },
+        async updateMany({ model, args, query }) {
+          if (TENANT_SCOPED.has(model)) {
+            const tenantId = tenantStore.getStore();
+            if (tenantId) {
               args.where = { ...args.where, tenantId };
             }
           }
@@ -57,7 +102,16 @@ function createPrismaClient() {
         async delete({ model, args, query }) {
           if (TENANT_SCOPED.has(model)) {
             const tenantId = tenantStore.getStore();
-            if (tenantId && model !== "User") {
+            if (tenantId) {
+              args.where = { ...args.where, tenantId };
+            }
+          }
+          return query(args);
+        },
+        async deleteMany({ model, args, query }) {
+          if (TENANT_SCOPED.has(model)) {
+            const tenantId = tenantStore.getStore();
+            if (tenantId) {
               args.where = { ...args.where, tenantId };
             }
           }

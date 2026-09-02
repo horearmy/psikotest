@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shield, Key, Eye, EyeOff, AlertTriangle, CheckCircle } from "lucide-react";
 
-type Step = "secret" | "credentials";
+type Step = "secret" | "credentials" | "mfa";
 
 export default function SuperadminLoginPage() {
   const router = useRouter();
@@ -14,6 +14,8 @@ export default function SuperadminLoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [mfaToken, setMfaToken] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -48,6 +50,25 @@ export default function SuperadminLoginPage() {
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error || "Login gagal"); if (res.status === 401 && data.error?.includes("Sesi")) { setStep("secret"); setSecretKey(""); } return; }
+      if (data.mfaRequired && data.mfaToken) { setMfaToken(data.mfaToken); setStep("mfa"); return; }
+      router.replace("/superadmin");
+      router.refresh();
+    } catch { setError("Koneksi gagal"); } finally { setLoading(false); }
+  }
+
+  async function handleMfa(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mfaCode.trim()) return;
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/superadmin-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+        body: JSON.stringify({ step: 3, mfaToken, code: mfaCode.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error || "Kode salah"); return; }
       router.replace("/superadmin");
       router.refresh();
     } catch { setError("Koneksi gagal"); } finally { setLoading(false); }
@@ -99,6 +120,20 @@ export default function SuperadminLoginPage() {
             {error && <div className="rounded-xl border border-red-800 bg-red-900/20 p-3 text-sm text-red-400">{error}</div>}
             <button type="submit" disabled={loading || !username.trim() || !password} className="w-full rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{loading ? "Memverifikasi..." : "Masuk ke Dashboard"}</button>
             <button type="button" onClick={() => { setStep("secret"); setSecretKey(""); setError(""); }} className="w-full text-center text-sm text-slate-500 hover:text-slate-300">Kembali</button>
+          </form>
+        )}
+
+        {step === "mfa" && (
+          <form onSubmit={handleMfa} className="space-y-5 rounded-2xl border border-slate-700 bg-slate-800/50 p-6 backdrop-blur">
+            <div className="rounded-xl border border-emerald-800 bg-emerald-900/20 p-3 text-center text-sm text-emerald-400 flex items-center justify-center gap-2"><CheckCircle className="h-4 w-4" /> Kredensial terverifikasi</div>
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-300">Kode MFA (6 digit)</label>
+              <input type="text" inputMode="numeric" value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" autoFocus className="w-full rounded-xl border border-slate-600 bg-slate-900/50 px-4 py-3 text-center text-lg tracking-[0.3em] text-white placeholder-slate-500 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500" />
+              <p className="mt-1 text-xs text-slate-500">Masukkan kode dari aplikasi autentikator jika MFA aktif.</p>
+            </div>
+            {error && <div className="rounded-xl border border-red-800 bg-red-900/20 p-3 text-sm text-red-400">{error}</div>}
+            <button type="submit" disabled={loading || mfaCode.length !== 6} className="w-full rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{loading ? "Memverifikasi..." : "Verifikasi MFA"}</button>
+            <button type="button" onClick={() => { setStep("secret"); setSecretKey(""); setMfaToken(""); setError(""); }} className="w-full text-center text-sm text-slate-500 hover:text-slate-300">Mulai dari awal</button>
           </form>
         )}
 

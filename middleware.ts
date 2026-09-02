@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
-const secret = new TextEncoder().encode(process.env.AUTH_SECRET || "dev-secret-min-32-chars-please-change-in-prod-123456");
+if (!process.env.AUTH_SECRET) {
+  throw new Error("AUTH_SECRET environment variable is required");
+}
+const secret = new TextEncoder().encode(process.env.AUTH_SECRET);
 
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
@@ -9,7 +12,7 @@ function clientIp(req: NextRequest) {
   const fwd = req.headers.get("x-forwarded-for");
   if (fwd) {
     const parts = fwd.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[parts.length - 1];
+    if (parts.length > 0) return parts[0];
   }
   return req.headers.get("x-real-ip") || "local";
 }
@@ -70,7 +73,7 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const ip = clientIp(req);
 
-  const PUBLIC_PATHS = ["/", "/login", "/superadmin/login", "/api/auth/login", "/api/auth/superadmin-login", "/assessment"];
+  const PUBLIC_PATHS = ["/", "/login", "/register", "/superadmin/login", "/api/auth/login", "/api/auth/register", "/api/auth/superadmin-login", "/assessment"];
   const isPublicApi = pathname.startsWith("/api/auth");
   const isPublicPage = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/")) || pathname === "/";
 
@@ -107,5 +110,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/dashboard/:path*", "/admin/:path*", "/assessment/:path*", "/professional/:path*", "/about/:path*", "/pricing/:path*", "/organization/:path*", "/superadmin/:path*", "/superadmin", "/superadmin/login", "/", "/login"],
+  matcher: ["/api/:path*", "/dashboard/:path*", "/admin/:path*", "/assessment/:path*", "/professional/:path*", "/about/:path*", "/pricing/:path*", "/organization/:path*", "/superadmin/:path*", "/superadmin", "/superadmin/login", "/", "/login", "/register"],
 };

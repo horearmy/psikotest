@@ -10,6 +10,77 @@ function getCsrf() {
   return document.cookie.split("; ").find((s) => s.trim().startsWith("csrf_token="))?.split("=")[1] ?? "";
 }
 
+function NormForm({ assessmentId, versionId, isDraft }: { assessmentId: string; versionId: string; isDraft: boolean }) {
+  const [raw, setRaw] = useState("");
+  const [standard, setStandard] = useState("");
+  const [perc, setPerc] = useState("");
+  const [pop, setPop] = useState("");
+  const [msg, setMsg] = useState("");
+  const [loading, setLoading] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setMsg("");
+    const res = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/norms`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+      body: JSON.stringify({ rawScore: Number(raw), standardScore: standard ? Number(standard) : undefined, percentile: perc ? Number(perc) : undefined, population: pop || undefined }),
+    });
+    const data = await res.json();
+    setMsg(res.ok ? `Norm raw ${raw} → percentile ${perc || "-"} tersimpan` : data.error);
+    setLoading(false);
+    if (res.ok) window.location.reload();
+  }
+  return (
+    <form onSubmit={submit} className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs">Raw Score<Input value={raw} onChange={(e) => setRaw(e.target.value)} type="number" required /></label>
+        <label className="text-xs">Percentile<Input value={perc} onChange={(e) => setPerc(e.target.value)} type="number" placeholder="0-100" /></label>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs">Standard Score<Input value={standard} onChange={(e) => setStandard(e.target.value)} type="number" /></label>
+        <label className="text-xs">Population<Input value={pop} onChange={(e) => setPop(e.target.value)} placeholder="Umum" /></label>
+      </div>
+      {msg && <div className="text-xs text-slate-600">{msg}</div>}
+      <Button type="submit" size="sm" disabled={!isDraft || loading}>{loading ? "..." : "Simpan Norm"}</Button>
+    </form>
+  );
+}
+
+function ScoringForm({ assessmentId, versionId, isDraft }: { assessmentId: string; versionId: string; isDraft: boolean }) {
+  const [scope, setScope] = useState("TOTAL");
+  const [dim, setDim] = useState("TOTAL");
+  const [priority, setPriority] = useState("0");
+  const [msg, setMsg] = useState("");
+  const [loading, setLoading] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setMsg("");
+    const res = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/scoring`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+      body: JSON.stringify({ scope, dimensionCode: dim || undefined, config: { type: "sum_correct", perCorrect: 1 }, priority: Number(priority) }),
+    });
+    const data = await res.json();
+    setMsg(res.ok ? "Scoring rule tersimpan" : data.error);
+    setLoading(false);
+    if (res.ok) window.location.reload();
+  }
+  return (
+    <form onSubmit={submit} className="space-y-2">
+      <label className="text-xs">Scope<Input value={scope} onChange={(e) => setScope(e.target.value)} placeholder="TOTAL" required /></label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs">Dimension Code<Input value={dim} onChange={(e) => setDim(e.target.value)} placeholder="TOTAL" /></label>
+        <label className="text-xs">Priority<Input type="number" value={priority} onChange={(e) => setPriority(e.target.value)} /></label>
+      </div>
+      <div className="text-xs text-slate-500">Config: {"{ type: sum_correct }"} — validasi akan cek missing scoring.</div>
+      {msg && <div className="text-xs text-slate-600">{msg}</div>}
+      <Button type="submit" size="sm" disabled={!isDraft || loading}>{loading ? "..." : "Simpan Scoring"}</Button>
+    </form>
+  );
+}
+
 export function QuestionManager({
   assessmentId,
   versionId,
@@ -176,6 +247,21 @@ export function QuestionManager({
       </Card>
 
       {!isDraft && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Versi ini {versionStatus}, tidak bisa tambah soal. Buat versi DRAFT baru dulu.</div>}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle className="text-sm">Norm Mapping (raw → percentile)</CardTitle></CardHeader>
+          <CardContent>
+            <NormForm assessmentId={assessmentId} versionId={versionId} isDraft={isDraft} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="text-sm">Scoring Rule</CardTitle></CardHeader>
+          <CardContent>
+            <ScoringForm assessmentId={assessmentId} versionId={versionId} isDraft={isDraft} />
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="flex gap-2">
         <Button variant={tab === "single" ? "default" : "outline"} onClick={() => setTab("single")} disabled={!isDraft}>Satu per Satu</Button>

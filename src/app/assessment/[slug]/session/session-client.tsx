@@ -98,19 +98,24 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
   if (!q) return <div className="p-8 text-center">Tidak ada soal</div>;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#fcfcf9]">
+    <div className="flex min-h-screen flex-col bg-[#f8f7ff]">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
-        <div className="flex items-center justify-between text-sm">
-          <div className="font-medium">{slug} — {idx+1}/{questions.length}</div>
-          <div className="flex items-center gap-3 text-xs text-slate-500">
-            {timeLeft !== null && <span>⏱ {Math.floor(timeLeft/60)}:{String(timeLeft%60).padStart(2,"0")}</span>}
-            <span>{progress}% {saving && "· saving..."}</span>
+      <div className="mx-auto w-full max-w-3xl flex-1 px-3 py-4 sm:px-6 sm:py-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div className="truncate font-medium">{slug} — {idx+1}/{questions.length}</div>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            {timeLeft !== null && <span role="timer" aria-live="polite" aria-atomic="true" className="rounded-full bg-white px-2.5 py-1 text-xs shadow border">⏱ {Math.floor(timeLeft/60)}:{String(timeLeft%60).padStart(2,"0")}</span>}
+            <span aria-live="polite" className="rounded-full bg-violet-600 px-2.5 py-1 text-xs text-white">{progress}% {saving && "· saving"}</span>
           </div>
         </div>
-        <Progress value={(idx+1)/questions.length*100} className="mt-2" />
-        <Card className="mt-6">
-          <CardContent className="p-6">
+        <Progress value={(idx+1)/questions.length*100} className="mt-3 h-2" />
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {questions.map((_, i) => (
+            <button key={i} onClick={() => setIdx(i)} aria-label={`Soal ${i + 1} ${answers[questions[i].id] !== undefined ? "(terjawab)" : "(belum)"}`} aria-current={i === idx ? "step" : undefined} className={`h-6 min-w-[12px] flex-1 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 ${i === idx ? "bg-violet-600" : answers[questions[i].id] !== undefined ? "bg-emerald-500" : "bg-slate-200"}`} />
+          ))}
+        </div>
+        <Card className="mt-4 rounded-2xl sm:rounded-3xl">
+          <CardContent className="p-4 sm:p-6">
             <QuestionRenderer
               prompt={q.prompt}
               responseType={q.responseType}
@@ -120,11 +125,11 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
               value={answers[q.id]}
               onChange={handleChange}
             />
-            <div className="mt-6 flex justify-between">
-              <Button variant="outline" disabled={idx===0} onClick={()=> setIdx(i=> i-1)}>Previous</Button>
-              {idx < questions.length-1 ? <Button onClick={()=> setIdx(i=> i+1)}>Next</Button> : <Button onClick={handleSubmit}>Submit</Button>}
+            <div className="mt-6 flex gap-2">
+              <Button variant="outline" className="flex-1 sm:flex-none min-h-[44px]" disabled={idx===0} onClick={()=> setIdx(i=> i-1)}>Previous</Button>
+              {idx < questions.length-1 ? <Button className="flex-1 sm:flex-none min-h-[44px]" onClick={()=> setIdx(i=> i+1)}>Next</Button> : <Button className="flex-1 sm:flex-none min-h-[44px] bg-emerald-600 hover:bg-emerald-700" onClick={handleSubmit}>Submit</Button>}
             </div>
-            <p className="mt-4 text-xs text-slate-400">Autosave tiap jawaban · progress {progress}% · navigasi FREE (konfigurabel per section) · skor dihitung server-side</p>
+            <p className="mt-3 text-center text-xs text-slate-400">Autosave • progress {progress}% • 360px+ optimized • skor server-side</p>
           </CardContent>
         </Card>
       </div>
