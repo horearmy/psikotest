@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ShieldCheck, Lock, Users, Sparkles, Building2, Zap } from "lucide-react";
+import { ShieldCheck, Lock, Users, Sparkles, Building2, Zap, Check } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();

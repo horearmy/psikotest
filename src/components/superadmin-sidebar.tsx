@@ -18,6 +18,8 @@ import {
   Shield,
   LogOut,
   Sparkles,
+  UserCheck,
+  Timer,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +39,7 @@ const groups: NavGroup[] = [
     items: [
       { href: "/superadmin/tenants", label: "Tenants", icon: Building2 },
       { href: "/superadmin/users", label: "Users", icon: Users },
+      { href: "/superadmin/verifications", label: "Verifikasi Pendaftar", icon: UserCheck },
       { href: "/superadmin/organizations", label: "Organizations", icon: Building2 },
     ],
   },
@@ -44,6 +47,7 @@ const groups: NavGroup[] = [
     title: "OPERASIONAL",
     items: [
       { href: "/superadmin/assessments", label: "Assessments", icon: FileText },
+      { href: "/assessment/pauli", label: "Tes Pauli", icon: Timer },
       { href: "/superadmin/sessions", label: "Sessions", icon: Activity },
       { href: "/superadmin/results", label: "Results", icon: Award },
     ],
