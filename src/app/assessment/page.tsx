@@ -2,10 +2,13 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { AssessmentCard } from "@/components/assessment/assessment-card";
 import { Input } from "@/components/ui/input";
+import { getSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
 const categories = ["Intelligence", "Mechanical Reasoning", "Personality", "Career", "Education", "Workplace", "Other"];
 
 const assessments = [
+  { slug: "pauli", category: "Workplace", name: "Pauli — Kraepelin Modifikasi", purpose: "60 menit • 20 interval × 3 menit • Pauligram + 9 skor turunan • Norma terpadu", duration: "60 menit", itemCount: 20, audience: "Workplace / HRD" },
   { slug: "cfit-sample", category: "Intelligence", name: "CFIT — Sample", purpose: "Non-verbal fluid reasoning (placeholder)", duration: "30 menit", itemCount: 40, audience: "Professional" },
   { slug: "ist-sample", category: "Intelligence", name: "IST — Sample", purpose: "Multidimensional intelligence", duration: "45 menit", itemCount: 60, audience: "Professional" },
   { slug: "army-alpha-sample", category: "Intelligence", name: "Army Alpha — Sample", purpose: "General mental ability (timed)", duration: "35 menit", itemCount: 50, audience: "Professional" },
@@ -14,7 +17,9 @@ const assessments = [
   { slug: "mppi-sample", category: "Personality", name: "MPPI — Sample", purpose: "Personality profile", duration: "25 menit", itemCount: 70, audience: "Professional" },
 ];
 
-export default function AssessmentCatalogPage() {
+export default async function AssessmentCatalogPage() {
+  const session = await getSession().catch(() => null);
+  if (!session) redirect("/login");
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />

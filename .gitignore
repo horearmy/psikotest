@@ -49,3 +49,6 @@ dev.log
 
 1.UI_UX_REFERENCE_SATUPERSEN.md
 2.IST_AMTHAUER_IMPLEMENTATION_FINAL.md
+
+data/reference/*.pdf
+!data/reference/.gitkeep

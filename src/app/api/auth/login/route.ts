@@ -12,11 +12,16 @@ export async function POST(req: NextRequest) {
   const bf = await checkBruteForce(username, ip);
   if (!bf.allowed) return NextResponse.json({ error: `Terlalu banyak percobaan. Coba lagi ${bf.retryAfterSec}s` }, { status: 429 });
 
-  const user = await prisma.user.findFirst({ where: { username } });
-  if (!user) {
+  // Scope login: jika username duplikat lintas tenant, minta tenant/email
+  const users = await prisma.user.findMany({ where: { username } });
+  if (users.length === 0) {
     await prisma.loginAttempt.create({ data: { username, ip, success: false } });
     return NextResponse.json({ error: "Username atau password salah" }, { status: 401 });
   }
+  if (users.length > 1) {
+    return NextResponse.json({ error: "Username duplikat lintas tenant — gunakan email untuk login" }, { status: 409 });
+  }
+  const user = users[0];
   if (user.role === "SUPER_ADMIN") {
     return NextResponse.json({ error: "Gunakan Portal Superadmin untuk login superadmin" }, { status: 403 });
   }

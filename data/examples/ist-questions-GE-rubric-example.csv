@@ -1,0 +1,4 @@
+prompt,responseType,sequence,optionA,optionB,optionC,optionD,isCorrect,scoreValue,stimulusUrl,rubric
+"GE-01: Apa persamaan antara 'meja' dan 'kursi'?",TEXT,1,,,,,A,2,,"2=menyebut kategori furnitur/perabot; 1=menyebut fungsi duduk/permukaan; 0=tidak relevan"
+"GE-02: Apa persamaan antara 'pohon' dan 'semak'?",TEXT,2,,,,,A,2,,"2=tumbuhan berkayu/berbatang; 1=keduanya tumbuhan; 0=salah"
+"GE-03: Apa persamaan antara 'mata' dan 'telinga'?",TEXT,3,,,,,A,2,,"2=organ indera; 1=bagian tubuh; 0=salah"

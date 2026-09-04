@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +47,53 @@ function NormForm({ assessmentId, versionId, isDraft }: { assessmentId: string; 
   );
 }
 
+function IstNormForm({ assessmentId, versionId, isDraft }: { assessmentId: string; versionId: string; isDraft: boolean }) {
+  const [subtest, setSubtest] = useState("SE");
+  const [raw, setRaw] = useState("");
+  const [sw, setSw] = useState("");
+  const [perc, setPerc] = useState("");
+  const [edu, setEdu] = useState("");
+  const [age, setAge] = useState("");
+  const [msg, setMsg] = useState("");
+  const [loading, setLoading] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true); setMsg("");
+    const res = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/norms`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+      body: JSON.stringify({ rawScore: Number(raw), standardScore: sw ? Number(sw) : undefined, percentile: perc ? Number(perc) : undefined, population: subtest, educationGroup: edu || undefined, ageBand: age || undefined }),
+    });
+    const data = await res.json();
+    setMsg(res.ok ? `RW ${raw} → SW ${sw} untuk ${subtest} tersimpan` : data.error);
+    setLoading(false);
+    if (res.ok) window.location.reload();
+  }
+  return (
+    <form onSubmit={submit} className="space-y-2">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs">Subtes
+          <select value={subtest} onChange={(e) => setSubtest(e.target.value)} className="w-full rounded-xl border px-2 py-2 text-sm">
+            {["SE","WA","AN","GE","RA","ZR","FA","WU","ME","TOTAL"].map((c)=><option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        <label className="text-xs">RW (raw)<Input value={raw} onChange={(e)=>setRaw(e.target.value)} type="number" required /></label>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs">SW (std, 100±10)<Input value={sw} onChange={(e)=>setSw(e.target.value)} type="number" placeholder="100" /></label>
+        <label className="text-xs">Percentile<Input value={perc} onChange={(e)=>setPerc(e.target.value)} type="number" placeholder="0-100" /></label>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs">EducationGroup<Input value={edu} onChange={(e)=>setEdu(e.target.value)} placeholder="SMA/S1" /></label>
+        <label className="text-xs">AgeBand<Input value={age} onChange={(e)=>setAge(e.target.value)} placeholder="18-25" /></label>
+      </div>
+      <div className="text-[11px] text-slate-500">IST: <code>population</code>=subtes, <code>standardScore</code>=SW, <code>rawScore</code>=RW. Isi per subtes (minimal 0-20 atau 0-40 GE).</div>
+      {msg && <div className="text-xs text-slate-600">{msg}</div>}
+      <Button type="submit" size="sm" disabled={!isDraft || loading}>{loading?"...":"Simpan Norma IST"}</Button>
+    </form>
+  );
+}
+
 function ScoringForm({ assessmentId, versionId, isDraft }: { assessmentId: string; versionId: string; isDraft: boolean }) {
   const [scope, setScope] = useState("TOTAL");
   const [dim, setDim] = useState("TOTAL");
@@ -81,24 +128,225 @@ function ScoringForm({ assessmentId, versionId, isDraft }: { assessmentId: strin
   );
 }
 
+type QOpt = { id?: string; label: string; value: string; sequence: number; isCorrect: boolean; scoreValue?: number; imageUrl?: string | null };
+type QDetail = {
+  id: string; prompt: string; sequence: number; responseType: string; stimulusType: string;
+  stimulusAsset?: { url: string } | null; stimulusText?: string | null;
+  scoringReference?: Record<string, unknown> | null; metadata?: Record<string, unknown> | null;
+  options: QOpt[]; section: { id: string; name: string };
+};
+
+function QuestionPreview({ q, onClose }: { q: QDetail; onClose: () => void }) {
+  const imgUrl = (q.stimulusAsset?.url as string) || (q.stimulusText as string) || "";
+  const isImage = q.stimulusType === "IMAGE" && !!imgUrl;
+  const correctNumeric = (q.scoringReference as { correctValue?: string } | null)?.correctValue;
+  const isWU = q.section.name.includes("WU") || q.section.name.includes("FA") || q.responseType === "IMAGE_CHOICE";
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6" onClick={(e)=>e.stopPropagation()}>
+        <div className="mb-2 flex items-center justify-between">
+          <Badge variant="secondary">{q.section.name} • #{q.sequence} • {q.responseType} {isWU && "• gambar"}</Badge>
+          <Button variant="ghost" size="sm" onClick={onClose}>Tutup</Button>
+        </div>
+        <div className="space-y-3">
+          <div className="rounded-xl border bg-slate-50 p-4 text-sm leading-relaxed">{q.prompt}</div>
+          {isImage && <div className="overflow-hidden rounded-xl border bg-white"><img src={imgUrl} alt="stimulus" className="max-h-[320px] w-full object-contain" /><div className="p-1 text-center text-[11px] text-slate-500">Soal — {imgUrl}</div></div>}
+          {q.responseType === "TEXT" ? (
+            <div className="rounded-xl border p-3"><textarea placeholder="Jawaban peserta (TEXT) — contoh GE 0/1/2" className="w-full rounded-xl border px-3 py-2 text-sm" rows={3} disabled /><div className="mt-1 text-[11px] text-slate-500">Kunci rubrik: {correctNumeric ?? "-"}</div></div>
+          ) : q.responseType === "NUMERIC" ? (
+            <div className="rounded-xl border p-3 space-y-2">
+              <div className="text-xs font-medium">Jawaban angka (RA/ZR)</div>
+              <Input type="text" placeholder="peserta ketik angka..." disabled value="" />
+              <div className="text-xs text-emerald-600">Kunci: <code>{correctNumeric ?? "-"}</code> (cocok persis = 1 poin)</div>
+            </div>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {q.options.map((o) => (
+                <label key={o.value} className="flex flex-col items-center gap-2 rounded-xl border p-2 text-sm hover:bg-slate-50">
+                  <div className="flex w-full items-center gap-2"><input type="radio" name={`prev-${q.id}`} disabled /> <span className="font-medium">{o.label}.</span> {o.isCorrect && <span className="ml-auto text-xs text-emerald-600">✓ kunci</span>}</div>
+                  {o.imageUrl ? <img src={o.imageUrl} alt={`opsi ${o.label}`} className="h-24 w-full object-contain rounded-lg border bg-white" /> : <span className="text-xs text-slate-400">{o.value !== o.label ? o.value : o.label} — belum ada gambar</span>}
+                </label>
+              ))}
+              {q.options.length===0 && <div className="text-xs text-slate-500">Tidak ada opsi</div>}
+            </div>
+          )}
+          <div className="rounded-xl bg-violet-50 p-2 text-[11px] text-violet-700">
+            Scoring: <code>{JSON.stringify(q.scoringReference ?? {})}</code> • Metadata: <code>{JSON.stringify(q.metadata ?? {})}</code>
+          </div>
+          <div className="text-[11px] text-slate-400">Preview peserta — gambar dari <code>{imgUrl || "-"}</code> (public/uploads/ist/...)</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+async function uploadImage(file: File): Promise<string> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch(`/api/v1/superadmin/stimulus/upload`, { method: "POST", headers: { "x-csrf-token": getCsrf() }, body: fd });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Gagal upload");
+  return data.url as string;
+}
+
+function EditDialog({ q, sections, assessmentId, versionId, onClose, onSaved }: { q: QDetail; sections: { id: string; name: string }[]; assessmentId: string; versionId: string; onClose: () => void; onSaved: () => void }) {
+  const [form, setForm] = useState({
+    sectionId: q.section.id,
+    sequence: String(q.sequence),
+    prompt: q.prompt,
+    responseType: q.responseType,
+    stimulusUrl: (q.stimulusAsset?.url as string) || (q.stimulusText as string) || "",
+    stimulusType: q.stimulusType,
+    rubric: (q.scoringReference as { rubric?: string } | null)?.rubric ?? "",
+    isCorrect: (q.scoringReference as { correctValue?: string } | null)?.correctValue ?? q.options.find((o)=>o.isCorrect)?.value ?? "A",
+    scoreValue: "1",
+    optionA: q.options[0]?.label ?? "",
+    optionB: q.options[1]?.label ?? "",
+    optionC: q.options[2]?.label ?? "",
+    optionD: q.options[3]?.label ?? "",
+    optionE: q.options[4]?.label ?? "",
+    optionAImage: (q.options[0] as QOpt)?.imageUrl ?? "",
+    optionBImage: (q.options[1] as QOpt)?.imageUrl ?? "",
+    optionCImage: (q.options[2] as QOpt)?.imageUrl ?? "",
+    optionDImage: (q.options[3] as QOpt)?.imageUrl ?? "",
+    optionEImage: (q.options[4] as QOpt)?.imageUrl ?? "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [msg, setMsg] = useState("");
+  const isGE = form.sectionId && sections.find((s)=>s.id===form.sectionId)?.name.includes("GE");
+  const isNumeric = form.responseType === "NUMERIC";
+  const isWU = form.sectionId && (sections.find((s)=>s.id===form.sectionId)?.name.includes("WU") || sections.find((s)=>s.id===form.sectionId)?.name.includes("FA")) || form.responseType === "IMAGE_CHOICE";
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setUploading(true); setMsg("");
+    try { const url = await uploadImage(f); setForm((s)=>({ ...s, stimulusUrl: url })); setMsg(`Upload OK → ${url}`); } catch (err) { setMsg(err instanceof Error ? err.message : String(err)); } finally { setUploading(false); }
+  }
+  async function handleOptFile(label: "A"|"B"|"C"|"D"|"E", e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; if (!f) return;
+    setUploading(true); setMsg("");
+    try { const url = await uploadImage(f); setForm((s)=>({ ...s, [`option${label}Image` as const]: url, [`option${label}` as const]: label })); setMsg(`Opsi ${label} upload OK → ${url}`); } catch (err) { setMsg(err instanceof Error ? err.message : String(err)); } finally { setUploading(false); }
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true); setMsg("");
+    const options = [
+      { label: "A", value: "A", sequence: 1, isCorrect: form.isCorrect === "A", scoreValue: form.isCorrect === "A" ? 1 : 0, imageUrl: (form as unknown as Record<string,string>).optionAImage || undefined },
+      { label: "B", value: "B", sequence: 2, isCorrect: form.isCorrect === "B", scoreValue: form.isCorrect === "B" ? 1 : 0, imageUrl: (form as unknown as Record<string,string>).optionBImage || undefined },
+      { label: "C", value: "C", sequence: 3, isCorrect: form.isCorrect === "C", scoreValue: form.isCorrect === "C" ? 1 : 0, imageUrl: (form as unknown as Record<string,string>).optionCImage || undefined },
+      { label: "D", value: "D", sequence: 4, isCorrect: form.isCorrect === "D", scoreValue: form.isCorrect === "D" ? 1 : 0, imageUrl: (form as unknown as Record<string,string>).optionDImage || undefined },
+      { label: "E", value: "E", sequence: 5, isCorrect: form.isCorrect === "E", scoreValue: form.isCorrect === "E" ? 1 : 0, imageUrl: (form as unknown as Record<string,string>).optionEImage || undefined },
+    ].filter((o)=> isWU ? true : (o.label==="A"?form.optionA:o.label==="B"?form.optionB:o.label==="C"?form.optionC:o.label==="D"?form.optionD:form.optionE));
+    const body: Record<string, unknown> = {
+      sectionId: form.sectionId,
+      sequence: Number(form.sequence),
+      prompt: form.prompt,
+      responseType: form.responseType,
+      stimulusType: form.stimulusUrl ? "IMAGE" : (form.stimulusType as string) || "NONE",
+      stimulusUrl: form.stimulusUrl || null,
+      stimulusText: form.stimulusUrl || null,
+      scoringReference: isGE ? { correctValue: form.isCorrect, rubric: form.rubric || undefined, maxScore: 2 } : { correctValue: form.isCorrect, points: 1 },
+      metadata: isGE ? { group: "GE", scoringMode: "rubric_0_1_2" } : { group: sections.find((s)=>s.id===form.sectionId)?.name.split(" —")[0]?.split(" ")[0] },
+      options: form.responseType==="TEXT"||form.responseType==="NUMERIC" ? [] : options,
+    };
+    const res = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/questions/${q.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) setMsg(data.error || "Gagal");
+    else { onSaved(); onClose(); window.location.reload(); }
+    setLoading(false);
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6" onClick={(e)=>e.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">Edit Soal #{q.sequence} — {q.section.name}</h3><Button variant="ghost" size="sm" onClick={onClose}>Tutup</Button></div>
+        <form onSubmit={submit} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-xs">Section<select value={form.sectionId} onChange={(e)=>setForm({...form,sectionId:e.target.value})} className="w-full rounded-xl border px-3 py-2 text-sm">{sections.map((s)=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <label className="text-xs">Sequence<Input value={form.sequence} onChange={(e)=>setForm({...form,sequence:e.target.value})} type="number" required /></label>
+          </div>
+          <label className="text-xs">Prompt<textarea value={form.prompt} onChange={(e)=>setForm({...form,prompt:e.target.value})} rows={2} className="w-full rounded-xl border px-3 py-2 text-sm" required /></label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-xs">Response Type<select value={form.responseType} onChange={(e)=>setForm({...form,responseType:e.target.value})} className="w-full rounded-xl border px-3 py-2 text-sm"><option value="SINGLE_CHOICE">SINGLE_CHOICE</option><option value="IMAGE_CHOICE">IMAGE_CHOICE</option><option value="TEXT">TEXT</option><option value="NUMERIC">NUMERIC</option><option value="MULTIPLE_CHOICE">MULTIPLE_CHOICE</option><option value="TRUE_FALSE">TRUE_FALSE</option></select></label>
+            <label className="text-xs">Stimulus URL<Input value={form.stimulusUrl} onChange={(e)=>setForm({...form,stimulusUrl:e.target.value})} placeholder="/uploads/ist/wu-137.svg" /></label>
+          </div>
+          {form.responseType!=="TEXT" && !isNumeric && !isWU && (
+            <div className="grid gap-3 sm:grid-cols-4">
+              <label className="text-xs">Option A<Input value={form.optionA} onChange={(e)=>setForm({...form,optionA:e.target.value})} /></label>
+              <label className="text-xs">Option B<Input value={form.optionB} onChange={(e)=>setForm({...form,optionB:e.target.value})} /></label>
+              <label className="text-xs">Option C<Input value={form.optionC} onChange={(e)=>setForm({...form,optionC:e.target.value})} /></label>
+              <label className="text-xs">Option D<Input value={form.optionD} onChange={(e)=>setForm({...form,optionD:e.target.value})} /></label>
+            </div>
+          )}
+          {isWU && !isNumeric && (
+            <div className="space-y-2">
+              <div className="text-xs font-medium">Jawaban berupa Gambar — Upload per opsi (WU 5 opsi A-E)</div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(["A","B","C","D","E"] as const).map((lbl)=>(
+                  <div key={lbl} className="rounded-xl border p-2">
+                    <div className="text-xs font-medium">Opsi {lbl} {form.isCorrect===lbl && <span className="text-emerald-600">● kunci</span>}</div>
+                    <Input type="file" accept="image/*" onChange={(e)=>handleOptFile(lbl,e)} className="mt-1" />
+                    {(form as unknown as Record<string,string>)[`option${lbl}Image`] && <img src={(form as unknown as Record<string,string>)[`option${lbl}Image`]} alt={`opsi ${lbl}`} className="mt-1 h-24 w-full object-contain rounded-lg border bg-white" />}
+                    <Input value={(form as unknown as Record<string,string>)[`option${lbl}Image`] ?? ""} onChange={(e)=>setForm((s)=>({ ...s, [`option${lbl}Image` as const]: e.target.value }))} placeholder={`/uploads/ist/wu-${q.sequence}-${lbl.toLowerCase()}.png`} className="mt-1 text-xs" />
+                  </div>
+                ))}
+              </div>
+              <div className="text-[11px] text-slate-500">Kunci: pilih A/B/C/D/E di atas. Untuk bulk semua soal WU, pakai tombol di bawah tabel.</div>
+            </div>
+          )}
+          {isNumeric ? (
+            <div>
+              <label className="text-xs">Kunci Jawaban Angka (RA/ZR)<Input value={form.isCorrect} onChange={(e)=>setForm({...form,isCorrect:e.target.value})} placeholder="contoh: 42 atau 3.14" /></label>
+              <div className="text-[11px] text-slate-500">Peserta ketik angka; cocok persis dengan kunci = 1 poin (engine <code>src/lib/assessment/ist/engine.ts:37</code>).</div>
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-xs">Kunci (A/B/C/D/E)<select value={form.isCorrect} onChange={(e)=>setForm({...form,isCorrect:e.target.value})} className="w-full rounded-xl border px-3 py-2 text-sm"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select></label>
+              <div className="text-xs text-slate-500 pt-5">{isGE ? "GE: 0/1/2 via rubrik" : "WU 5 opsi, lainnya 0/1"}</div>
+            </div>
+          )}
+          <div>
+            <label className="text-xs">Upload Gambar (dari direktori sendiri)</label>
+            <Input type="file" accept="image/*" onChange={handleFile} disabled={uploading} />
+            {form.stimulusUrl && <div className="mt-1 overflow-hidden rounded-xl border"><img src={form.stimulusUrl} alt="preview" className="max-h-40 w-full object-contain" /></div>}
+            <div className="text-[11px] text-slate-500">Pilih file → auto upload ke <code>public/uploads/ist/</code> → URL terisi otomatis. Max 5MB, image/*.</div>
+          </div>
+          {isGE && <label className="text-xs">Rubrik GE<textarea value={form.rubric} onChange={(e)=>setForm({...form,rubric:e.target.value})} rows={2} className="w-full rounded-xl border px-3 py-2 text-sm" placeholder="2=tepat,1=parsial,0=salah" /></label>}
+          {msg && <div className="text-xs text-red-600">{msg}</div>}
+          {uploading && <div className="text-xs text-violet-600">Mengupload...</div>}
+          <div className="flex gap-2"><Button type="submit" disabled={loading}>{loading?"Menyimpan...":"Simpan"}</Button><Button type="button" variant="outline" onClick={onClose}>Batal</Button></div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export function QuestionManager({
   assessmentId,
   versionId,
   versionStatus,
   sections,
   questions,
+  isIST,
 }: {
   assessmentId: string;
   versionId: string;
   versionStatus: string;
-  sections: { id: string; name: string; sequence: number }[];
-  questions: Array<{ id: string; prompt: string; sequence: number; responseType: string; section: { name: string } }>;
+  sections: { id: string; name: string; sequence: number; timeLimitSeconds?: number | null }[];
+  questions: Array<{ id: string; prompt: string; sequence: number; responseType: string; section: { id: string; name: string } }>;
+  isIST?: boolean;
 }) {
   const isDraft = versionStatus === "DRAFT" || versionStatus === "REVISION_REQUESTED";
   const [tab, setTab] = useState<"single" | "bulk">("single");
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState("");
   const [sectionForm, setSectionForm] = useState({ name: "", sequence: String(sections.length + 1), timeLimitSeconds: "" });
+  const [previewQ, setPreviewQ] = useState<QDetail | null>(null);
+  const [editQ, setEditQ] = useState<QDetail | null>(null);
 
   const [form, setForm] = useState({
     sectionId: sections[0]?.id ?? "",
@@ -109,10 +357,31 @@ export function QuestionManager({
     optionB: "",
     optionC: "",
     optionD: "",
+    optionE: "",
     isCorrect: "A",
     scoreValue: "1",
     stimulusUrl: "",
+    rubric: "",
+    optionAImage: "",
+    optionBImage: "",
+    optionCImage: "",
+    optionDImage: "",
+    optionEImage: "",
   });
+  const selectedSection = sections.find((s) => s.id === form.sectionId);
+  const isGE = isIST && selectedSection?.name.includes("GE");
+  const isSingleWU = form.responseType === "IMAGE_CHOICE" || !!selectedSection?.name.includes("WU") || !!selectedSection?.name.includes("FA");
+  const [uploadingSingle, setUploadingSingle] = useState(false);
+  async function handleSingleOptUpload(label: "A"|"B"|"C"|"D"|"E", e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; if (!f) return;
+    setUploadingSingle(true); setMsg("");
+    try { const url = await uploadImage(f); setForm((s)=>({ ...s, [`option${label}Image` as const]: url, [`option${label}` as const]: label })); setMsg(`Opsi ${label} upload OK → ${url}`); } catch (err) { setMsg(err instanceof Error ? err.message : String(err)); } finally { setUploadingSingle(false); }
+  }
+  async function handleSingleUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; if (!f) return;
+    setUploadingSingle(true); setMsg("");
+    try { const url = await uploadImage(f); setForm((s)=>({ ...s, stimulusUrl: url })); setMsg(`Upload OK → ${url}`); } catch (err) { setMsg(err instanceof Error ? err.message : String(err)); } finally { setUploadingSingle(false); }
+  }
 
   async function handleSingle(e: React.FormEvent) {
     e.preventDefault();
@@ -121,25 +390,27 @@ export function QuestionManager({
     setMsg("");
     try {
       const options = [
-        { label: "A", value: "A", sequence: 1, isCorrect: form.isCorrect === "A", scoreValue: form.isCorrect === "A" ? Number(form.scoreValue) : 0 },
-        { label: "B", value: "B", sequence: 2, isCorrect: form.isCorrect === "B", scoreValue: form.isCorrect === "B" ? Number(form.scoreValue) : 0 },
-        { label: "C", value: "C", sequence: 3, isCorrect: form.isCorrect === "C", scoreValue: form.isCorrect === "C" ? Number(form.scoreValue) : 0 },
-        { label: "D", value: "D", sequence: 4, isCorrect: form.isCorrect === "D", scoreValue: form.isCorrect === "D" ? Number(form.scoreValue) : 0 },
-      ].filter((o) => (o.label === "A" ? form.optionA : o.label === "B" ? form.optionB : o.label === "C" ? form.optionC : form.optionD));
+        { label: "A", value: "A", sequence: 1, isCorrect: form.isCorrect === "A", scoreValue: form.isCorrect === "A" ? Number(form.scoreValue) : 0, imageUrl: (form as unknown as Record<string,string>).optionAImage || undefined },
+        { label: "B", value: "B", sequence: 2, isCorrect: form.isCorrect === "B", scoreValue: form.isCorrect === "B" ? Number(form.scoreValue) : 0, imageUrl: (form as unknown as Record<string,string>).optionBImage || undefined },
+        { label: "C", value: "C", sequence: 3, isCorrect: form.isCorrect === "C", scoreValue: form.isCorrect === "C" ? Number(form.scoreValue) : 0, imageUrl: (form as unknown as Record<string,string>).optionCImage || undefined },
+        { label: "D", value: "D", sequence: 4, isCorrect: form.isCorrect === "D", scoreValue: form.isCorrect === "D" ? Number(form.scoreValue) : 0, imageUrl: (form as unknown as Record<string,string>).optionDImage || undefined },
+        { label: "E", value: "E", sequence: 5, isCorrect: form.isCorrect === "E", scoreValue: form.isCorrect === "E" ? Number(form.scoreValue) : 0, imageUrl: (form as unknown as Record<string,string>).optionEImage || undefined },
+      ].filter((o) => isSingleWU ? true : (o.label === "A" ? form.optionA : o.label === "B" ? form.optionB : o.label === "C" ? form.optionC : o.label === "D" ? form.optionD : form.optionE));
 
       const res = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/questions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
-        body: JSON.stringify({
-          sectionId: form.sectionId,
-          sequence: Number(form.sequence),
-          prompt: form.prompt,
-          responseType: form.responseType,
-          stimulusType: form.stimulusUrl ? "IMAGE" : "NONE",
-          stimulusUrl: form.stimulusUrl || undefined,
-          scoringReference: { correctValue: form.isCorrect, points: Number(form.scoreValue) },
-          options,
-        }),
+          body: JSON.stringify({
+            sectionId: form.sectionId,
+            sequence: Number(form.sequence),
+            prompt: form.prompt,
+            responseType: form.responseType,
+            stimulusType: form.stimulusUrl ? "IMAGE" : "NONE",
+            stimulusUrl: form.stimulusUrl || undefined,
+            scoringReference: isGE ? { correctValue: form.isCorrect, rubric: form.rubric || undefined, maxScore: 2 } : { correctValue: form.isCorrect, points: Number(form.scoreValue) },
+            metadata: isGE ? { group: "GE", scoringMode: "rubric_0_1_2" } : { group: selectedSection?.name.split(" —")[0]?.split(" ")[0] ?? undefined },
+            options,
+          }),
       });
       const data = await res.json();
       if (!res.ok) setMsg(data.error || "Gagal");
@@ -191,10 +462,112 @@ export function QuestionManager({
     } catch { setMsg("Error jaringan"); } finally { setLoading(false); }
   }
 
+  async function openPreview(id: string) {
+    const res = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/questions/${id}`, { headers: { "x-csrf-token": getCsrf() } });
+    const data = await res.json();
+    if (res.ok) setPreviewQ(data);
+  }
+  async function openEdit(id: string) {
+    const res = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/questions/${id}`, { headers: { "x-csrf-token": getCsrf() } });
+    const data = await res.json();
+    if (res.ok) setEditQ(data);
+  }
+  async function handleDelete(id: string) {
+    if (!confirm("Hapus soal ini?")) return;
+    const res = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/questions/${id}`, { method: "DELETE", headers: { "x-csrf-token": getCsrf() } });
+    const data = await res.json();
+    if (!res.ok) alert(data.error || "Gagal hapus");
+    else window.location.reload();
+  }
+
+  const [bulkWUUploading, setBulkWUUploading] = useState(false);
+  const [bulkWUMsg, setBulkWUMsg] = useState("");
+  const [bulkWUSoalUploading, setBulkWUSoalUploading] = useState(false);
+  const [bulkWUSoalMsg, setBulkWUSoalMsg] = useState("");
+  async function handleBulkWUSoalImages(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    if (files.length !== 20 && !confirm(`Kamu pilih ${files.length} file. WU soal butuh 20 gambar (WU-1..20). Lanjut dengan ${files.length} file (berurutan)?`)) return;
+    setBulkWUSoalUploading(true); setBulkWUSoalMsg(`Mengupload ${files.length} soal...`);
+    try {
+      const wuQuestions = questions.filter((q) => q.section.name.includes("WU")).sort((a,b)=>a.sequence-b.sequence);
+      const sortedFiles = Array.from(files).sort((a,b)=>a.name.localeCompare(b.name));
+      const uploadedUrls: string[] = [];
+      for (let i=0;i<sortedFiles.length;i++) { const url = await uploadImage(sortedFiles[i]); uploadedUrls.push(url); setBulkWUSoalMsg(`Upload soal ${i+1}/${sortedFiles.length} OK`); }
+      for (let qi=0; qi<wuQuestions.length && qi<uploadedUrls.length; qi++) {
+        const q = wuQuestions[qi];
+        await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/questions/${q.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+          body: JSON.stringify({ stimulusType: "IMAGE", stimulusUrl: uploadedUrls[qi], stimulusText: uploadedUrls[qi] }),
+        });
+        setBulkWUSoalMsg(`Assign soal WU ${qi+1}/${wuQuestions.length} OK`);
+      }
+      setBulkWUSoalMsg(`Selesai — ${uploadedUrls.length} gambar soal ter-assign ke ${Math.min(wuQuestions.length, uploadedUrls.length)} soal WU. Refresh...`);
+      setTimeout(()=>window.location.reload(), 800);
+    } catch (err) { setBulkWUSoalMsg(err instanceof Error ? err.message : String(err)); }
+    finally { setBulkWUSoalUploading(false); }
+  }
+  async function handleBulkWUImages(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const wuQuestions = questions.filter((q) => q.section.name.includes("WU")).sort((a,b)=>a.sequence-b.sequence);
+    const isFiveMode = files.length === 5;
+    if (files.length !== 100 && files.length !== 5 && !confirm(`Kamu pilih ${files.length} file. WU bisa: 5 gambar (sama untuk 20 soal) atau 100 gambar (20×5). Lanjut dengan ${files.length} file?`)) return;
+    setBulkWUUploading(true); setBulkWUMsg(`Mengupload ${files.length} gambar...`);
+    try {
+      const sortedFiles = Array.from(files).sort((a,b)=>a.name.localeCompare(b.name));
+      const uploadedUrls: string[] = [];
+      for (let i=0;i<sortedFiles.length;i++) {
+        const url = await uploadImage(sortedFiles[i]);
+        uploadedUrls.push(url);
+        setBulkWUMsg(`Upload ${i+1}/${sortedFiles.length} OK`);
+      }
+      if (isFiveMode) {
+        // 5 gambar → pakai sama untuk 20 soal
+        for (let qi=0; qi<wuQuestions.length; qi++) {
+          const q = wuQuestions[qi];
+          const resQ = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/questions/${q.id}`, { headers: { "x-csrf-token": getCsrf() } });
+          const detail = await resQ.json() as QDetail;
+          const opts = detail.options.length ? detail.options : [{label:"A",value:"A",sequence:1,isCorrect:false},{label:"B",value:"B",sequence:2,isCorrect:false},{label:"C",value:"C",sequence:3,isCorrect:false},{label:"D",value:"D",sequence:4,isCorrect:false},{label:"E",value:"E",sequence:5,isCorrect:false}] as QOpt[];
+          const newOpts = opts.map((o, idx) => ({ label: o.label, value: o.value, sequence: o.sequence, isCorrect: o.isCorrect, scoreValue: o.scoreValue, imageUrl: uploadedUrls[idx] ?? (o as QOpt).imageUrl }));
+          await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/questions/${q.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+            body: JSON.stringify({ options: newOpts }),
+          });
+          setBulkWUMsg(`Assign soal WU ${qi+1}/${wuQuestions.length} OK (5 gambar sama)`);
+        }
+        setBulkWUMsg(`Selesai — 5 gambar dipakai untuk 20 soal WU (100 opsi). Refresh...`);
+      } else {
+        // 100 gambar → 5 per soal berurutan
+        for (let qi=0; qi<wuQuestions.length; qi++) {
+          const q = wuQuestions[qi];
+          const base = qi*5;
+          const urls = uploadedUrls.slice(base, base+5);
+          if (urls.length===0) break;
+          const resQ = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/questions/${q.id}`, { headers: { "x-csrf-token": getCsrf() } });
+          const detail = await resQ.json() as QDetail;
+          const opts = detail.options.length ? detail.options : [{label:"A",value:"A",sequence:1,isCorrect:false},{label:"B",value:"B",sequence:2,isCorrect:false},{label:"C",value:"C",sequence:3,isCorrect:false},{label:"D",value:"D",sequence:4,isCorrect:false},{label:"E",value:"E",sequence:5,isCorrect:false}] as QOpt[];
+          const newOpts = opts.map((o, idx) => ({ label: o.label, value: o.value, sequence: o.sequence, isCorrect: o.isCorrect, scoreValue: o.scoreValue, imageUrl: urls[idx] ?? (o as QOpt).imageUrl }));
+          await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/questions/${q.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+            body: JSON.stringify({ options: newOpts }),
+          });
+          setBulkWUMsg(`Assign soal WU ${qi+1}/${wuQuestions.length} OK`);
+        }
+        setBulkWUMsg(`Selesai — ${uploadedUrls.length} gambar ter-assign ke ${wuQuestions.length} soal WU. Refresh...`);
+      }
+      setTimeout(()=>window.location.reload(), 800);
+    } catch (err) { setBulkWUMsg(err instanceof Error ? err.message : String(err)); }
+    finally { setBulkWUUploading(false); }
+  }
+
   function downloadTemplate() {
     const csv = `prompt,responseType,sequence,optionA,optionB,optionC,optionD,isCorrect,scoreValue,stimulusUrl
 "Soal contoh 1: pilih jawaban benar",SINGLE_CHOICE,6,Option A,Option B,Option C,Option D,A,1,
-"Soal contoh 2: stimulus gambar",SINGLE_CHOICE,7,Opt A,Opt B,Opt C,Opt D,B,1,https://example.com/image.png
+"Soal contoh 2: stimulus gambar",IMAGE_CHOICE,7,Opt A,Opt B,Opt C,Opt D,B,1,/uploads/ist/wu-137.svg
 `;
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -208,10 +581,10 @@ export function QuestionManager({
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader><CardTitle className="text-base">Sections / Subtests</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base">Sections / Subtests {isIST && <span className="text-xs font-normal text-slate-500">— IST 71′ (ME: 180+360s)</span>}</CardTitle></CardHeader>
         <CardContent>
           <div className="mb-4 space-y-2">
-            {sections.map((section) => <div key={section.id} className="flex items-center justify-between rounded-xl border border-violet-100 bg-violet-50/50 px-3 py-2 text-sm"><span>{section.sequence}. {section.name}</span><Badge variant="secondary">{questions.filter((q) => q.section.name === section.name).length} soal</Badge></div>)}
+            {sections.map((section) => <div key={section.id} className="flex items-center justify-between rounded-xl border border-violet-100 bg-violet-50/50 px-3 py-2 text-sm"><span>{section.sequence}. {section.name} <span className="text-xs text-slate-400">{section.timeLimitSeconds ? `${Math.round(section.timeLimitSeconds/60)}′ (${section.timeLimitSeconds}s)` : "timer belum set"}</span></span><Badge variant="secondary">{questions.filter((q) => q.section.name === section.name).length} soal</Badge></div>)}
             {sections.length === 0 && <p className="text-sm text-slate-500">Belum ada section. Buat section sebelum menambahkan soal.</p>}
           </div>
           <form onSubmit={handleSection} className="grid gap-3 sm:grid-cols-[1fr_120px_160px_auto] sm:items-end">
@@ -229,14 +602,19 @@ export function QuestionManager({
           {questions.length === 0 ? <div className="text-sm text-slate-500">Belum ada soal</div> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="text-left text-xs text-slate-500"><tr><th className="py-2">#</th><th>Section</th><th>Prompt</th><th>Type</th></tr></thead>
+                <thead className="text-left text-xs text-slate-500"><tr><th className="py-2">#</th><th>Section</th><th>Prompt</th><th>Type</th><th>Aksi</th></tr></thead>
                 <tbody>
                   {questions.map((q) => (
                     <tr key={q.id} className="border-t">
                       <td className="py-2">{q.sequence}</td>
-                      <td className="text-xs">{q.section.name}</td>
-                      <td className="max-w-[320px] truncate">{q.prompt}</td>
-                      <td><Badge variant="secondary">{q.responseType}</Badge></td>
+                      <td className="text-xs">{q.section.name.split(" —")[0]}</td>
+                      <td className="max-w-[320px] truncate" title={q.prompt}>{q.prompt}</td>
+                      <td><Badge variant="secondary" className="text-[11px]">{q.responseType}</Badge></td>
+                      <td className="flex gap-1 py-2">
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={()=>openPreview(q.id)}>Preview</Button>
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={!isDraft} onClick={()=>openEdit(q.id)}>Edit</Button>
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-600" disabled={!isDraft} onClick={()=>handleDelete(q.id)}>Hapus</Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -245,23 +623,71 @@ export function QuestionManager({
           )}
         </CardContent>
       </Card>
+      {isIST && questions.some((q)=>q.section.name.includes("WU")) && (
+        <>
+          <Card className="border-violet-200 bg-violet-50/30">
+            <CardHeader><CardTitle className="text-sm">WU — Upload Soal Gambar Sekaligus (20 gambar)</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              <div className="text-xs text-slate-600">Pilih <b>20 gambar soal</b> (kubus net) sekaligus — urut WU-1..20 berdasarkan <code>nama file</code> sort alphabet. Akan di-upload ke <code>public/uploads/ist/</code> dan auto-set <code>stimulus</code> tiap soal.</div>
+              <Input type="file" accept="image/*" multiple onChange={handleBulkWUSoalImages} disabled={bulkWUSoalUploading || !isDraft} />
+              {bulkWUSoalUploading && <div className="text-xs text-violet-600">{bulkWUSoalMsg}</div>}
+              {!bulkWUSoalUploading && bulkWUSoalMsg && <div className="text-xs text-slate-600">{bulkWUSoalMsg}</div>}
+            </CardContent>
+          </Card>
+          <Card className="border-amber-200 bg-amber-50/30">
+            <CardHeader><CardTitle className="text-sm">WU — Upload Jawaban Gambar Sekaligus (5 atau 100 gambar)</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              <div className="text-xs text-slate-600">
+                <b>Opsi 1 — 5 gambar (kamu punya A,B,C,D,E saja):</b> pilih 5 file → otomatis dipakai ke <b>20 soal sekaligus</b> (WU-1 A-E ... WU-20 A-E sama).<br/>
+                <b>Opsi 2 — 100 gambar (20×5):</b> pilih 100 file urut A-E per soal → 5 pertama → WU-1 A-E, 5 berikut → WU-2 A-E, dst.<br/>
+                Urutan berdasarkan <code>nama file</code> sort alphabet — namai <code>a.png b.png c.png d.png e.png</code> atau <code>wu-1-a.png ...</code>.
+              </div>
+              <Input type="file" accept="image/*" multiple onChange={handleBulkWUImages} disabled={bulkWUUploading || !isDraft} />
+              {bulkWUUploading && <div className="text-xs text-violet-600">{bulkWUMsg}</div>}
+              {!bulkWUUploading && bulkWUMsg && <div className="text-xs text-slate-600">{bulkWUMsg}</div>}
+              <div className="text-[11px] text-slate-500">Juga bisa edit per soal via Edit (upload per opsi A-E). Stimulus soal juga bisa bulk di card atas.</div>
+            </CardContent>
+          </Card>
+        </>
+      )}
+      {previewQ && <QuestionPreview q={previewQ} onClose={()=>setPreviewQ(null)} />}
+      {editQ && <EditDialog q={editQ} sections={sections} assessmentId={assessmentId} versionId={versionId} onClose={()=>setEditQ(null)} onSaved={()=>setMsg("Tersimpan")} />}
 
-      {!isDraft && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Versi ini {versionStatus}, tidak bisa tambah soal. Buat versi DRAFT baru dulu.</div>}
+      {!isDraft && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Versi ini {versionStatus}, tidak bisa edit/hapus. Clone ke DRAFT dulu.</div>}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Norm Mapping (raw → percentile)</CardTitle></CardHeader>
-          <CardContent>
-            <NormForm assessmentId={assessmentId} versionId={versionId} isDraft={isDraft} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-sm">Scoring Rule</CardTitle></CardHeader>
-          <CardContent>
-            <ScoringForm assessmentId={assessmentId} versionId={versionId} isDraft={isDraft} />
-          </CardContent>
-        </Card>
-      </div>
+      {isIST ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle className="text-sm">Norma IST — RW→SW per Subtes</CardTitle></CardHeader>
+            <CardContent>
+              <IstNormForm assessmentId={assessmentId} versionId={versionId} isDraft={isDraft} />
+              <div className="mt-2 text-[11px] text-slate-500">Bulk: CSV header <code>rawScore,standardScore,percentile,population,educationGroup,ageBand</code> dengan <code>population</code>=SE/WA/... gunakan endpoint norms.</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle className="text-sm">Scoring IST — Status per Dimensi</CardTitle></CardHeader>
+            <CardContent>
+              <div className="text-xs text-slate-600">ScoringRule sudah terisi per dimensi (SE..ME,TOTAL) via modul <code>src/lib/assessment/ist/config.ts</code>. GE = rubrik 0/1/2 → butuh <code>HumanReviewTask</code> jika tanpa rubrik. Edit soal GE untuk isi <code>scoringReference.rubric</code>.</div>
+              <div className="mt-2 text-[11px] text-slate-500">Config: <code>{"{ type: sum_correct }"}</code> (8 subtes) &amp; <code>{"{ type: rubric_0_1_2, maxScore:40 }"}</code> (GE).</div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle className="text-sm">Norm Mapping (raw → percentile)</CardTitle></CardHeader>
+            <CardContent>
+              <NormForm assessmentId={assessmentId} versionId={versionId} isDraft={isDraft} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle className="text-sm">Scoring Rule</CardTitle></CardHeader>
+            <CardContent>
+              <ScoringForm assessmentId={assessmentId} versionId={versionId} isDraft={isDraft} />
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <div className="flex gap-2">
         <Button variant={tab === "single" ? "default" : "outline"} onClick={() => setTab("single")} disabled={!isDraft}>Satu per Satu</Button>
@@ -305,27 +731,61 @@ export function QuestionManager({
                 </div>
                 <div>
                   <label className="text-xs font-medium">Stimulus URL (opsional, untuk IMAGE)</label>
-                  <Input value={form.stimulusUrl} onChange={(e) => setForm({ ...form, stimulusUrl: e.target.value })} placeholder="https://..." />
+                  <Input value={form.stimulusUrl} onChange={(e) => setForm({ ...form, stimulusUrl: e.target.value })} placeholder="/uploads/ist/wu-137.svg" />
+                  <Input type="file" accept="image/*" onChange={handleSingleUpload} disabled={uploadingSingle} className="mt-1" />
+                  {uploadingSingle && <div className="text-[11px] text-violet-600">Mengupload...</div>}
+                  {form.stimulusUrl && <img src={form.stimulusUrl} alt="preview" className="mt-1 max-h-32 rounded-xl border object-contain" />}
                 </div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-4">
-                <div><label className="text-xs font-medium">Option A</label><Input value={form.optionA} onChange={(e) => setForm({ ...form, optionA: e.target.value })} placeholder="Option A" /></div>
-                <div><label className="text-xs font-medium">Option B</label><Input value={form.optionB} onChange={(e) => setForm({ ...form, optionB: e.target.value })} placeholder="Option B" /></div>
-                <div><label className="text-xs font-medium">Option C</label><Input value={form.optionC} onChange={(e) => setForm({ ...form, optionC: e.target.value })} placeholder="Option C" /></div>
-                <div><label className="text-xs font-medium">Option D</label><Input value={form.optionD} onChange={(e) => setForm({ ...form, optionD: e.target.value })} placeholder="Option D" /></div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
+              {form.responseType !== "TEXT" && form.responseType !== "NUMERIC" && !isSingleWU && (
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <div><label className="text-xs font-medium">Option A</label><Input value={form.optionA} onChange={(e) => setForm({ ...form, optionA: e.target.value })} placeholder="Option A" /></div>
+                  <div><label className="text-xs font-medium">Option B</label><Input value={form.optionB} onChange={(e) => setForm({ ...form, optionB: e.target.value })} placeholder="Option B" /></div>
+                  <div><label className="text-xs font-medium">Option C</label><Input value={form.optionC} onChange={(e) => setForm({ ...form, optionC: e.target.value })} placeholder="Option C" /></div>
+                  <div><label className="text-xs font-medium">Option D</label><Input value={form.optionD} onChange={(e) => setForm({ ...form, optionD: e.target.value })} placeholder="Option D" /></div>
+                </div>
+              )}
+              {isSingleWU && form.responseType !== "NUMERIC" && form.responseType !== "TEXT" && (
+                <div className="space-y-2">
+                  <div className="text-xs font-medium">WU/FA — Soal & Jawaban berupa Gambar (5 opsi A-E)</div>
+                  <div className="rounded-xl bg-amber-50 p-2 text-[11px] text-amber-700">Upload gambar soal di atas, lalu upload gambar tiap opsi A-E di bawah (jawaban kubus). Kunci tetap A/B/C/D/E.</div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {(["A","B","C","D","E"] as const).map((lbl)=>(
+                      <div key={lbl} className="rounded-xl border p-2">
+                        <div className="text-xs font-medium">Opsi {lbl} {form.isCorrect===lbl && <span className="text-emerald-600">● kunci</span>}</div>
+                        <Input type="file" accept="image/*" onChange={(e)=>handleSingleOptUpload(lbl,e)} className="mt-1" />
+                        {(form as unknown as Record<string,string>)[`option${lbl}Image`] && <img src={(form as unknown as Record<string,string>)[`option${lbl}Image`]} alt={`opsi ${lbl}`} className="mt-1 h-24 w-full object-contain rounded-lg border bg-white" />}
+                        <Input value={(form as unknown as Record<string,string>)[`option${lbl}Image`] ?? ""} onChange={(e)=>setForm((s)=>({ ...s, [`option${lbl}Image` as const]: e.target.value }))} placeholder={`/uploads/ist/wu-${form.sequence}-${lbl.toLowerCase()}.png`} className="mt-1 text-xs" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {form.responseType === "NUMERIC" ? (
                 <div>
-                  <label className="text-xs font-medium">IsCorrect (A/B/C/D)</label>
-                  <select value={form.isCorrect} onChange={(e) => setForm({ ...form, isCorrect: e.target.value })} className="w-full rounded-xl border px-3 py-2 text-sm">
-                    <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option>
-                  </select>
+                  <label className="text-xs font-medium">Kunci Jawaban Angka (RA/ZR)<Input value={form.isCorrect} onChange={(e) => setForm({ ...form, isCorrect: e.target.value })} placeholder="contoh: 25 atau 144" /></label>
+                  <div className="text-[11px] text-slate-500">RA/ZR: peserta ketik angka; engine cocokkan persis dengan kunci (1 poin). Section RA/ZR otomatis NUMERIC.</div>
                 </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-medium">IsCorrect (A/B/C/D/E)</label>
+                    <select value={form.isCorrect} onChange={(e) => setForm({ ...form, isCorrect: e.target.value })} className="w-full rounded-xl border px-3 py-2 text-sm">
+                      <option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium">Score Value</label>
+                    <Input value={form.scoreValue} onChange={(e) => setForm({ ...form, scoreValue: e.target.value })} type="number" disabled={!!isGE} />
+                  </div>
+                </div>
+              )}
+              {isGE && (
                 <div>
-                  <label className="text-xs font-medium">Score Value</label>
-                  <Input value={form.scoreValue} onChange={(e) => setForm({ ...form, scoreValue: e.target.value })} type="number" />
+                  <label className="text-xs font-medium">Rubrik GE (0/1/2) — wajib untuk auto-score, kosong = butuh human review</label>
+                  <textarea value={form.rubric} onChange={(e) => setForm({ ...form, rubric: e.target.value })} rows={2} className="w-full rounded-xl border px-3 py-2 text-sm" placeholder="Contoh: 2=konsep abstrak tepat, 1=parsial, 0=salah" />
                 </div>
-              </div>
+              )}
               {msg && <div className="text-sm text-slate-600">{msg}</div>}
               <Button type="submit" disabled={loading || !isDraft}>{loading ? "Menyimpan..." : "Tambah Soal"}</Button>
             </form>
@@ -339,7 +799,7 @@ export function QuestionManager({
           <CardContent>
             <div className="mb-3 rounded-xl bg-violet-50 p-3 text-xs text-violet-700">
               Template header: <code>prompt,responseType,sequence,optionA,optionB,optionC,optionD,isCorrect,scoreValue,stimulusUrl</code><br />
-              isCorrect = A/B/C/D (atau TRUE/FALSE untuk TRUE_FALSE). stimulusUrl opsional untuk IMAGE.
+              isCorrect = A/B/C/D (atau TRUE/FALSE untuk TRUE_FALSE). stimulusUrl opsional untuk IMAGE (= /uploads/ist/...).
             </div>
             <form onSubmit={handleBulk} className="space-y-3">
               <div>

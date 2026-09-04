@@ -134,9 +134,28 @@ export default function LoginPage() {
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                   <div className="flex items-center gap-2 text-xs font-semibold text-slate-700"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Demo Access</div>
-                  <div className="mt-1 text-xs">
+                  <div className="mt-1 flex flex-wrap gap-2 text-xs">
                     <span className="rounded-full bg-white px-2.5 py-1.5">admin / admin123</span>
+                    <span className="rounded-full bg-white px-2.5 py-1.5">demo / demo123</span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setError("");
+                      try {
+                        const r = await fetch("/api/auth/demo", { method: "POST", headers: { "x-csrf-token": getCsrf() } });
+                        if (!r.ok) throw new Error("Demo gagal");
+                        router.push("/dashboard");
+                        router.refresh();
+                      } catch {
+                        setError("Gagal masuk demo");
+                      }
+                    }}
+                    className="mt-2 w-full rounded-full border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50"
+                  >
+                    Coba Demo Tanpa Login — Masuk sebagai Demo
+                  </button>
+                  <div className="mt-1 text-[11px] text-slate-500">Tanpa daftar, fitur terbatas: Tes Pauli 15′ + preview laporan</div>
                 </div>
                 <div className="text-center text-xs text-slate-500">
                   Belum punya akun? <Link href="/register" className="font-semibold text-violet-600 hover:underline">Daftar workspace baru</Link>

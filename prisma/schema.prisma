@@ -9,18 +9,23 @@ datasource db {
 
 // ── Tenant & User ──
 model Tenant {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  plan      String   @default("FREE")
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  plan           String   @default("FREE")
+  active         Boolean  @default(true)
+  billingEmail   String?
+  planUpdatedAt  DateTime?
+  limits         Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   users       User[]
   assessments Assessment[]
   sessions    AssessmentSession[]
   auditLogs   AuditLog[]
+  apiKeys     ApiKey[]
+  organizations Organization[]
 
   @@index([slug])
 }
@@ -54,6 +59,7 @@ model User {
   results  Result[]
   consents Consent[]
   reviews  AssessmentReview[]
+  humanReviews HumanReviewTask[]
 
   @@unique([tenantId, username])
   @@index([tenantId])
@@ -72,15 +78,22 @@ model LoginAttempt {
 }
 
 model ApiKey {
-  id        String   @id @default(cuid())
-  tenantId  String
-  name      String
-  keyHash   String   @unique
-  scopes    String[]
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id         String    @id @default(cuid())
+  tenantId   String
+  name       String
+  keyHash    String    @unique
+  scopes     String[]
+  active     Boolean   @default(true)
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  createdBy  String?
+  createdAt  DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([expiresAt])
 }
 
 // ── Assessment Catalog ──
@@ -177,18 +190,19 @@ model AssessmentVersion {
 }
 
 model AssessmentSection {
-  id               String   @id @default(cuid())
-  versionId        String
-  name             String
-  description      String?
-  sequence         Int
-  timeLimitSeconds Int?
-  navigationPolicy String   @default("FREE")
-  randomizeQuestions Boolean @default(false)
-  createdAt        DateTime @default(now())
+  id                 String   @id @default(cuid())
+  versionId          String
+  name               String
+  description        String?
+  sequence           Int
+  timeLimitSeconds   Int?
+  navigationPolicy   String   @default("FREE")
+  randomizeQuestions Boolean  @default(false)
+  createdAt          DateTime @default(now())
 
-  version   AssessmentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  questions Question[]
+  version         AssessmentVersion                    @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  questions       Question[]
+  sectionProgress AssessmentSessionSectionProgress[]
 
   @@unique([versionId, sequence])
   @@index([versionId])
@@ -245,6 +259,7 @@ model Question {
   stimulusAsset StimulusAsset?     @relation(fields: [stimulusAssetId], references: [id])
   options       QuestionOption[]
   answers       Answer[]
+  reviewTasks   HumanReviewTask[]
 
   @@unique([sectionId, sequence])
   @@index([versionId])
@@ -259,6 +274,7 @@ model QuestionOption {
   sequence   Int
   isCorrect  Boolean  @default(false)
   scoreValue Float?   @default(0)
+  imageUrl   String?
 
   question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
@@ -367,6 +383,7 @@ model AssessmentSession {
   startedAt           DateTime      @default(now())
   completedAt         DateTime?
   expiresAt           DateTime?
+  lastHeartbeatAt     DateTime?
   progress            Float         @default(0)
   metadata            Json?
   consentAcceptedAt   DateTime?
@@ -378,10 +395,48 @@ model AssessmentSession {
   organization      Organization?     @relation(fields: [organizationId], references: [id])
   answers           Answer[]
   result            Result?
+  sectionProgress   AssessmentSessionSectionProgress[]
+  reviewTasks       HumanReviewTask[]
 
   @@index([userId])
   @@index([assessmentVersionId])
   @@index([tenantId])
+  @@index([status])
+  @@index([lastHeartbeatAt])
+}
+
+model AssessmentSessionSectionProgress {
+  id         String   @id @default(cuid())
+  sessionId  String
+  sectionId  String
+  startedAt  DateTime @default(now())
+  expiresAt  DateTime?
+
+  session AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  section AssessmentSection @relation(fields: [sectionId], references: [id])
+
+  @@unique([sessionId, sectionId])
+  @@index([sessionId])
+}
+
+model HumanReviewTask {
+  id         String    @id @default(cuid())
+  sessionId  String
+  questionId String
+  answerId   String    @unique
+  rubric     String?   @db.Text
+  status     String    @default("PENDING")
+  reviewerId String?
+  score      Float?
+  createdAt  DateTime  @default(now())
+  reviewedAt DateTime?
+
+  session  AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question Question          @relation(fields: [questionId], references: [id])
+  answer   Answer            @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  reviewer User?             @relation(fields: [reviewerId], references: [id])
+
+  @@index([sessionId])
   @@index([status])
 }
 
@@ -394,8 +449,9 @@ model Answer {
   responseMetadata Json?
   score            Float?
 
-  session  AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  question Question          @relation(fields: [questionId], references: [id])
+  session    AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question   Question          @relation(fields: [questionId], references: [id])
+  reviewTask HumanReviewTask?
 
   @@unique([sessionId, questionId])
   @@index([sessionId])
@@ -445,14 +501,18 @@ model ResultDimension {
 }
 
 model Report {
-  id        String   @id @default(cuid())
-  resultId  String   @unique
-  reportId  String   @unique
-  content   Json?
-  pdfUrl    String?
-  createdAt DateTime @default(now())
+  id         String    @id @default(cuid())
+  resultId   String    @unique
+  reportId   String    @unique
+  content    Json?
+  pdfUrl     String?
+  hash       String?   @unique
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
 
   result Result @relation(fields: [resultId], references: [id], onDelete: Cascade)
+
+  @@index([hash])
 }
 
 // ── Organization / Campaign ──
@@ -460,12 +520,14 @@ model Organization {
   id        String   @id @default(cuid())
   name      String
   slug      String   @unique
-  tenantId  String?
+  tenantId  String
   createdAt DateTime @default(now())
 
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   campaigns Campaign[]
   sessions  AssessmentSession[]
 
+  @@unique([tenantId, slug])
   @@index([tenantId])
 }
 
@@ -532,6 +594,127 @@ model AuditLog {
   @@index([tenantId])
   @@index([createdAt])
   @@index([action])
+  @@index([userId])
+  @@index([module])
+}
+
+// ── Pedoman Acuan — Master Reference (Sec 42) ──
+// Prinsip: versioned, tidak hard-code cut-off, probabilistik, traceable ke ReferenceDocument
+model ReferenceDocument {
+  id            String   @id @default(cuid())
+  code          String   @unique // e.g. PEDOMAN-ASMINAT-v1.0
+  title         String
+  filePath      String
+  hash          String?  // sha256 konten untuk integritas
+  version       String
+  effectiveFrom DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  constructs    ReferenceConstruct[]
+  instruments   ReferenceInstrument[]
+  @@index([version])
+}
+
+model ReferenceConstruct {
+  id          String   @id @default(cuid())
+  documentId  String
+  code        String   // MINAT, BAKAT, KINERJA, KREATIVITAS, SENSORIK, MOTORIK
+  name        String
+  description String?  @db.Text
+  sequence    Int      @default(0)
+
+  document ReferenceDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  domains  ReferenceDomain[]
+
+  @@unique([documentId, code])
+  @@index([documentId])
+}
+
+model ReferenceDomain {
+  id           String  @id @default(cuid())
+  constructId  String
+  code         String  // e.g. MINAT_OUTDOOR, BAKAT_NUMERICAL, KINERJA_KECEPATAN
+  name         String
+  description  String? @db.Text
+  // metadata: contoh alat dalam buku, aspek yang digali (Sec 5)
+  metadata     Json?   // { examples: ["Kuder","RMIB"], aspects: [...] }
+  sequence     Int     @default(0)
+
+  construct ReferenceConstruct @relation(fields: [constructId], references: [id], onDelete: Cascade)
+  subtests  ReferenceSubtest[]
+  templates InterpretationTemplate[]
+
+  @@unique([constructId, code])
+  @@index([constructId])
+}
+
+model ReferenceInstrument {
+  id             String   @id @default(cuid())
+  documentId     String
+  code           String   // KUDER, RMIB, SDS, DAT, GATB, PAULI, KRAEPELIN...
+  name           String
+  constructCodes String[] // konstruk yang diukur
+  manualRef      String?  @db.Text
+  normRef        String?  @db.Text
+  version        String   @default("1.0")
+  description    String?  @db.Text
+
+  document ReferenceDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  subtests ReferenceSubtest[]
+
+  @@unique([documentId, code])
+  @@index([documentId])
+}
+
+model ReferenceSubtest {
+  id           String  @id @default(cuid())
+  instrumentId String
+  domainId     String? // nullable: beberapa subtes lintas domain
+  code         String  // e.g. DAT_VERBAL, PAULI_KECEPATAN
+  name         String
+  description  String? @db.Text
+  scoringMethod String? // cara skoring ringkas
+  // link ke Dimension via code mapping: subtest.code == Dimension.code
+  dimensionCode String?
+
+  instrument ReferenceInstrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  domain     ReferenceDomain?    @relation(fields: [domainId], references: [id])
+
+  @@unique([instrumentId, code])
+  @@index([instrumentId])
+  @@index([domainId])
+}
+
+model InterpretationTemplate {
+  id        String @id @default(cuid())
+  domainId  String
+  level     Int    // 1=Data, 2=Konstruk, 3=Implikasi (Sec 4.3)
+  template  String @db.Text // pakai bahasa probabilistik Sec 4.2
+  version   String @default("1.0")
+  createdAt DateTime @default(now())
+
+  domain ReferenceDomain @relation(fields: [domainId], references: [id], onDelete: Cascade)
+
+  @@unique([domainId, level, version])
+  @@index([domainId])
+}
+
+model ObservationDomain {
+  id          String @id @default(cuid())
+  code        String @unique // INSTRUCTION_UNDERSTANDING, COOPERATION...
+  name        String
+  description String? @db.Text
+  sequence    Int     @default(0)
+}
+
+model RecommendationRule {
+  id         String @id @default(cuid())
+  code       String @unique // e.g. MINAT_TINGGI_BAKAT_TINGGI
+  title      String
+  conditions Json   // { minat: "TINGGI", bakat: "TINGGI" } Sec 34
+  result     Json   // { interpretation: "...", recommendation: "..." }
+  version    String @default("1.0")
+  createdAt  DateTime @default(now())
 }
 
 // ── Billing (Phase 2 placeholder) ──

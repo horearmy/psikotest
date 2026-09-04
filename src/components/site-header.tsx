@@ -1,15 +1,33 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { ShieldCheck, Sparkles } from "lucide-react";
+"use client";
 
-const nav = [
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { ShieldCheck, Sparkles, LayoutDashboard, LogOut } from "lucide-react";
+
+const publicNav = [
   { href: "/assessment", label: "Assessment" },
   { href: "/professional", label: "Professional" },
   { href: "/organization", label: "Organization" },
   { href: "/pricing", label: "Pricing" },
 ];
 
+const userNav = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/assessment", label: "Assessment" },
+];
+
 export function SiteHeader() {
+  const [session, setSession] = useState<{ name: string; role: string } | null>(null);
+  useEffect(() => {
+    fetch("/api/auth/me", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.user) setSession(d.user);
+      })
+      .catch(() => {});
+  }, []);
+  const nav = session ? userNav : publicNav;
   return (
     <header className="sticky top-0 z-40 w-full border-b border-violet-200/50 bg-white/80 backdrop-blur-xl">
       <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
@@ -30,15 +48,33 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <span className="hidden items-center gap-1.5 rounded-full border border-violet-200 bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-1.5 text-xs font-medium text-white shadow sm:inline-flex">
-            <ShieldCheck className="h-3.5 w-3.5" /> Psychometric Integrity
-          </span>
-          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-            <Link href="/login">Masuk</Link>
-          </Button>
-          <Button asChild size="sm" className="rounded-full px-5 shadow">
-            <Link href="/assessment">Mulai Tes</Link>
-          </Button>
+          {session ? (
+            <>
+              <span className="hidden items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs sm:inline-flex">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" /> {session.name} <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[10px] text-violet-700">{session.role}</span>
+              </span>
+              <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+                <Link href="/dashboard" className="inline-flex items-center gap-1.5"><LayoutDashboard className="h-3.5 w-3.5" /> Dashboard</Link>
+              </Button>
+              <form action="/api/auth/logout" method="post" className="inline-flex">
+                <Button variant="outline" size="sm" type="submit" className="rounded-full">
+                  <LogOut className="mr-1 h-3.5 w-3.5" /> Keluar
+                </Button>
+              </form>
+            </>
+          ) : (
+            <>
+              <span className="hidden items-center gap-1.5 rounded-full border border-violet-200 bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-1.5 text-xs font-medium text-white shadow sm:inline-flex">
+                <ShieldCheck className="h-3.5 w-3.5" /> Psychometric Integrity
+              </span>
+              <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+                <Link href="/login">Masuk</Link>
+              </Button>
+              <Button asChild size="sm" className="rounded-full px-5 shadow">
+                <Link href="/assessment">Mulai Tes</Link>
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </header>

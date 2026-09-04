@@ -3,7 +3,8 @@ import { AsyncLocalStorage } from "async_hooks";
 
 const tenantStore = new AsyncLocalStorage<string | null>();
 
-const TENANT_SCOPED = new Set(["User", "Assessment", "AssessmentSession", "AuditLog", "Result", "Answer", "Organization", "Campaign", "ApiKey"]);
+const TENANT_SCOPED = new Set(["User", "Assessment", "AssessmentSession", "AuditLog", "Organization", "ApiKey"]);
+// Result/Answer/Campaign tidak punya tenantId langsung — isolasi via session/organization, bukan via extension
 
 function createPrismaClient() {
   return new PrismaClient().$extends({
@@ -36,21 +37,10 @@ function createPrismaClient() {
           return query(args);
         },
         async findUnique({ model, args, query }) {
-          if (TENANT_SCOPED.has(model)) {
-            const tenantId = tenantStore.getStore();
-            if (tenantId) {
-              args.where = { ...args.where, tenantId };
-            }
-          }
+          // Jangan inject tenantId ke findUnique — bukan unique constraint, gunakan findFirst di service layer
           return query(args);
         },
         async findUniqueOrThrow({ model, args, query }) {
-          if (TENANT_SCOPED.has(model)) {
-            const tenantId = tenantStore.getStore();
-            if (tenantId) {
-              args.where = { ...args.where, tenantId };
-            }
-          }
           return query(args);
         },
         async count({ model, args, query }) {

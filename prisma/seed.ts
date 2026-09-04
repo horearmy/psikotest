@@ -1,5 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { seedPedoman } from "./seed/pedoman";
+import { seedPanduanPauliTerpadu } from "./seed/panduan-pauli-terpadu";
+import { seedISTReference } from "./seed/ist-reference";
 const prisma = new PrismaClient();
 
 async function main() {
@@ -121,7 +124,54 @@ async function main() {
     create: { id: "seed-interp-2", versionId: version.id, dimensionId: dim.id, minScore: 3, maxScore: 5, category: "Average-High", summary: "Capaian baik untuk sampel", color: "#10b981" },
   });
 
-  console.log("Seed completed: tenant demo, admin/admin123, cfit-sample v1.0");
+  // Pauli — 60 menit 20 interval, norm terpadu, agar laporan bisa baca data tes sebelumnya via DB
+  const catWorkplace = await prisma.assessmentCategory.upsert({ where: { slug: "workplace" }, update: {}, create: { slug: "workplace", name: "Workplace" } });
+  const pauli = await prisma.assessment.upsert({
+    where: { code: "PAULI" },
+    update: { tenantId: null, status: "PUBLISHED" },
+    create: {
+      code: "PAULI",
+      slug: "pauli",
+      name: "Pauli — Tes Kraepelin Modifikasi",
+      domain: "WORKPLACE",
+      description: "Tes Pauli 60 menit, 20 interval × 3 menit, Pauligram, 9 skor turunan, norma terpadu.",
+      purpose: "Mengukur perilaku kerja: kecepatan, ketelitian, keajegan, ketahanan, produktivitas, keuletan, sikap tekanan, pengendalian emosi",
+      audience: "HRD / Psikologi Industri",
+      categoryId: catWorkplace.id,
+      tenantId: null,
+      status: "PUBLISHED",
+    },
+  });
+  // pastikan global
+  await prisma.assessment.update({ where: { id: pauli.id }, data: { tenantId: null } });
+  const pauliVersion = await prisma.assessmentVersion.upsert({
+    where: { assessmentId_version: { assessmentId: pauli.id, version: "1.0" } },
+    update: {},
+    create: {
+      assessmentId: pauli.id,
+      version: "1.0",
+      methodologyVersion: "PAULI-1.0",
+      scoringVersion: "PAULI-SCORE-1.0",
+      normVersion: "PANDUAN-PAULI-TERPADU-v1.0",
+      interpretationVersion: "PAULI-INT-1.0",
+      status: "PUBLISHED",
+      timeLimitMinutes: 60,
+      instructions: "Jumlahkan dua angka berdekatan dari atas ke bawah, tulis satuan. Garis tiap 3 menit.",
+      disclaimer: "Hasil deskriptif, perlu integrasi observasi/wawancara. Bukan diagnosis klinis.",
+    },
+  });
+  await prisma.assessment.update({ where: { id: pauli.id }, data: { currentVersionId: pauliVersion.id } });
+  // Demo participant untuk akun demo
+  const demoHash = await bcrypt.hash("demo123", 12);
+  const existingDemo = await prisma.user.findFirst({ where: { username: "demo", tenantId: tenant.id } });
+  if (!existingDemo) {
+    await prisma.user.create({ data: { name: "Demo User", username: "demo", email: "demo@psikotest.local", passwordHash: demoHash, role: "PARTICIPANT", tenantId: tenant.id } });
+  }
+
+  await seedPedoman(prisma);
+  await seedPanduanPauliTerpadu(prisma);
+  await seedISTReference(prisma);
+  console.log("Seed completed: tenant demo, admin/admin123, cfit-sample v1.0 + pedoman + panduan-pauli-terpadu + IST");
 }
 
 main().catch((e) => { console.error(e); process.exit(1); }).finally(async () => prisma.$disconnect());

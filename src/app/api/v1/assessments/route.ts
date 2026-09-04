@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/api-guard";
 
-export async function GET() {
+export const GET = requireAuth()(async (req, session) => {
   const assessments = await prisma.assessment.findMany({
-    where: { status: "PUBLISHED" },
+    where: { status: "PUBLISHED", OR: [{ tenantId: null }, { tenantId: session.tenantId }] },
     include: {
       category: true,
       versions: { where: { status: "PUBLISHED" }, include: { sections: true, _count: { select: { questions: true } } } },
@@ -26,4 +27,4 @@ export async function GET() {
     })),
   }));
   return NextResponse.json(mapped);
-}
+});

@@ -4,6 +4,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { Button } from "@/components/ui/button";
 import { AssessmentCard } from "@/components/assessment/assessment-card";
 import { Card, CardContent } from "@/components/ui/card";
+import { DemoButton } from "@/components/demo-button";
 import {
   ShieldCheck,
   Timer,
@@ -21,10 +22,10 @@ import {
 } from "lucide-react";
 
 const featured = [
+  { slug: "pauli", category: "Kinerja Kerja", name: "Pauli — Kraepelin", purpose: "60 menit • 20 interval × 3 menit • Pauligram + 9 skor turunan + norma terpadu", duration: "60 menit", itemCount: 20, audience: "Workplace / HRD", availability: "Norma terpadu PANDUAN-PAULI-TERPADU-v1.0" },
   { slug: "cfit-sample", category: "Intelligence", name: "CFIT — Sample", purpose: "Non-verbal fluid reasoning • Skala non-verbal terstandar", duration: "30 menit", itemCount: 40, audience: "Professional", availability: "Sample engine — bukan instrumen resmi" },
   { slug: "ist-sample", category: "Intelligence", name: "IST — Sample", purpose: "Multidimensional • Verbal • Numerikal • Abstrak • Memori", duration: "45 menit", itemCount: 60, audience: "Professional" },
   { slug: "c3-sample", category: "Mechanical Reasoning", name: "C3 — Mekanik", purpose: "Dasar Pengertian Mekanik • Gears • Levers • Pulleys", duration: "25 menit", itemCount: 30, audience: "Education / Workplace" },
-  { slug: "epp-sample", category: "Personality", name: "EPP — Sample", purpose: "Personality dimensions • Likert • reverse-keyed • profil", duration: "20 menit", itemCount: 50, audience: "Professional" },
 ];
 
 const steps = [
@@ -81,7 +82,9 @@ export default function Home() {
                   <Button asChild variant="outline" size="lg" className="rounded-full bg-white">
                     <Link href="/assessment">Find My Assessment</Link>
                   </Button>
+                  <DemoButton variant="outline" size="lg" className="rounded-full bg-white" />
                 </div>
+                <p className="mt-2 text-xs text-slate-500">Semua fitur wajib login — demo tanpa daftar, fitur terbatas (Pauli 15′ + preview)</p>
                 <div className="mt-6 flex flex-wrap items-center gap-3 text-xs">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-600 px-3 py-1.5 font-medium text-white shadow"><Check className="h-3 w-3" />Deterministic scoring</span>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-slate-600"><Lock className="h-3 w-3" />Tenant isolation</span>
@@ -140,15 +143,13 @@ export default function Home() {
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs text-amber-700"><Clock className="h-3 w-3" /> 10:00 / section</span>
                       <span className="text-xs text-slate-400">← Previous • Next →</span>
                     </div>
+                    <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50/50 px-3 py-2 text-xs">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500 text-white"><ShieldCheck className="h-3.5 w-3.5" /></span>
+                      <span className="font-medium text-emerald-800">APPROVED • v1.0</span>
+                      <span className="text-emerald-600">· Methodology snapshot · Immutable</span>
+                    </div>
                   </CardContent>
                 </Card>
-                <div className="absolute -bottom-5 -right-3 hidden items-center gap-3 rounded-2xl border border-violet-100 bg-white px-4 py-3 text-xs shadow-xl sm:flex">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500 text-white"><ShieldCheck className="h-4 w-4" /></span>
-                  <div>
-                    <div className="font-semibold text-slate-900">APPROVED • v1.0</div>
-                    <div className="text-slate-500">Methodology snapshot • Immutable</div>
-                  </div>
-                </div>
               </div>
             </div>
           </div>

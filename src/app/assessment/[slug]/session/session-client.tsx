@@ -63,6 +63,18 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
     return ()=> { if(timerRef.current) clearTimeout(timerRef.current); };
   }, [timeLeft]);
 
+  // Heartbeat 30s + visibility + beforeunload (P1)
+  useEffect(() => {
+    if (!sessionId) return;
+    const beat = () => fetch(`/api/v1/assessment-sessions/${sessionId}/heartbeat`, { method: "POST", headers: { "x-csrf-token": getCsrf() } }).catch(()=>{});
+    const id = setInterval(beat, 30000);
+    const onVis = () => { if (document.visibilityState === "visible") beat(); };
+    const onBeforeUnload = () => { try { navigator.sendBeacon(`/api/v1/assessment-sessions/${sessionId}/heartbeat`, ""); } catch {} };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("beforeunload", onBeforeUnload); };
+  }, [sessionId]);
+
   const q = questions[idx];
   function getCsrf(){ return document.cookie.split("; ").find(s=>s.startsWith("csrf_token="))?.split("=")[1] ?? ""; }
 

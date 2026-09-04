@@ -17,6 +17,7 @@ export type SessionUser = {
 };
 
 export async function signToken(user: SessionUser): Promise<string> {
+  const jti = crypto.randomUUID();
   return new SignJWT({
     id: user.id,
     name: user.name,
@@ -26,6 +27,7 @@ export async function signToken(user: SessionUser): Promise<string> {
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
+    .setJti(jti)
     .setExpirationTime("12h")
     .sign(secret);
 }
@@ -36,6 +38,19 @@ export async function getSession(): Promise<SessionUser | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret);
+    const jti = payload.jti as string | undefined;
+    if (jti) {
+      const { denylistHas } = await import("./redis");
+      if (await denylistHas(jti)) return null;
+    }
+    const userId = payload.id as string;
+    const iat = payload.iat as number | undefined;
+    if (userId && iat) {
+      const { prisma } = await import("./prisma");
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { updatedAt: true } });
+      if (!user) return null;
+      if (user.updatedAt.getTime() / 1000 > iat) return null;
+    }
     return payload as unknown as SessionUser;
   } catch {
     return null;
@@ -45,6 +60,11 @@ export async function getSession(): Promise<SessionUser | null> {
 export async function verifyToken(token: string): Promise<SessionUser | null> {
   try {
     const { payload } = await jwtVerify(token, secret);
+    const jti = payload.jti as string | undefined;
+    if (jti) {
+      const { denylistHas } = await import("./redis");
+      if (await denylistHas(jti)) return null;
+    }
     return payload as unknown as SessionUser;
   } catch {
     return null;

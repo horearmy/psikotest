@@ -10,6 +10,33 @@
   --muted: #f5f3ff;
   --ring: #6d28d9;
   --radius: 1rem;
+  /* Pauli chart semantic tokens — Sec 6 */
+  --chart-performance: #6d28d9;
+  --chart-mean: #94a3b8;
+  --chart-trend: #2563eb;
+  --chart-peak: #059669;
+  --chart-low: #d97706;
+  --chart-grid: #ede9fe;
+  --chart-error: #dc2626;
+  --chart-correction: #d97706;
+  --chart-speed: #2563eb;
+  --chart-accuracy: #059669;
+}
+
+[data-theme="dark"] {
+  --chart-performance: #a78bfa;
+  --chart-mean: #64748b;
+  --chart-trend: #60a5fa;
+  --chart-peak: #34d399;
+  --chart-low: #fbbf24;
+  --chart-grid: #334155;
+}
+
+@media print {
+  .chart-toolbar { display: none; }
+  .chart-card { break-inside: avoid; page-break-inside: avoid; }
+  .chart-card svg { max-height: 380px; }
+  @page { margin: 12mm; }
 }
 
 @theme inline {

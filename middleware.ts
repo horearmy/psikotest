@@ -18,6 +18,13 @@ function clientIp(req: NextRequest) {
 }
 
 async function rateLimit(key: string, limit: number) {
+  // Try Redis sliding window first (Upstash), fallback to in-memory per-instance
+  try {
+    if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+      const { redisRateLimit } = await import("@/lib/redis");
+      return redisRateLimit(key, limit, 60);
+    }
+  } catch {}
   const now = Date.now();
   const b = buckets.get(key);
   if (!b || b.resetAt <= now) {
@@ -25,6 +32,8 @@ async function rateLimit(key: string, limit: number) {
     return { allowed: true, remaining: limit - 1, retryAfterSec: 0 };
   }
   b.count++;
+  // cleanup old buckets to prevent memory leak
+  for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
   const retryAfterSec = Math.max(1, Math.ceil((b.resetAt - now) / 1000));
   return { allowed: b.count <= limit, remaining: Math.max(0, limit - b.count), retryAfterSec };
 }
@@ -60,11 +69,12 @@ function addSecurityHeaders(res: NextResponse): NextResponse {
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   if (process.env.NODE_ENV === "production") {
-    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; font-src 'self' data:");
+    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; font-src 'self' data:");
     res.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
   } else {
-    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; font-src 'self' data:");
+    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; font-src 'self' data:");
   }
   return res;
 }
@@ -73,9 +83,15 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const ip = clientIp(req);
 
-  const PUBLIC_PATHS = ["/", "/login", "/register", "/superadmin/login", "/api/auth/login", "/api/auth/register", "/api/auth/superadmin-login", "/assessment"];
+  const PUBLIC_PATHS = ["/", "/login", "/register", "/superadmin/login", "/api/auth/login", "/api/auth/register", "/api/auth/superadmin-login", "/api/auth/demo"];
   const isPublicApi = pathname.startsWith("/api/auth");
-  const isPublicPage = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/")) || pathname === "/";
+  // x-api-key untuk /api/v1/* — validasi di api-guard, sini hanya lewatkan rate-limit tenant
+  const hasApiKey = !!req.headers.get("x-api-key") && pathname.startsWith("/api/v1/");
+  const isPauliDemo = req.nextUrl.searchParams.get("demo") === "1" && pathname.startsWith("/assessment/pauli/report");
+  const isPauliReport = !isPauliDemo && (pathname.startsWith("/assessment/pauli/report") || pathname.startsWith("/assessment/pauli/analyze"));
+  const isPauliSession = pathname.startsWith("/assessment/pauli/session");
+  // Semua /assessment/* wajib login kecuali demo preview report
+  const isPublicPage = !isPauliReport && !isPauliSession && !hasApiKey && (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/")) || pathname === "/");
 
   if (pathname.startsWith("/api/")) {
     const rl = await rateLimit(`api:${ip}`, 300);
@@ -101,7 +117,14 @@ export async function middleware(req: NextRequest) {
   }
 
   try {
-    await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, secret);
+    const jti = (payload as Record<string, unknown>).jti as string | undefined;
+    if (jti) {
+      try {
+        const { denylistHas } = await import("@/lib/redis");
+        if (await denylistHas(jti)) throw new Error("denied");
+      } catch {}
+    }
     return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.next()));
   } catch {
     if (pathname.startsWith("/api/")) return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.json({ error: "Unauthorized" }, { status: 401 })));
@@ -110,5 +133,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/dashboard/:path*", "/admin/:path*", "/assessment/:path*", "/professional/:path*", "/about/:path*", "/pricing/:path*", "/organization/:path*", "/superadmin/:path*", "/superadmin", "/superadmin/login", "/", "/login", "/register"],
+  matcher: ["/api/:path*", "/dashboard/:path*", "/admin/:path*", "/assessment/:path*", "/assessment/pauli", "/assessment/pauli/:path*", "/professional/:path*", "/about/:path*", "/pricing/:path*", "/organization/:path*", "/superadmin/:path*", "/superadmin", "/superadmin/login", "/", "/login", "/register"],
 };

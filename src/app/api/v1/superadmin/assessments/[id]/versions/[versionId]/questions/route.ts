@@ -52,13 +52,14 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
       });
 
       if (Array.isArray(options) && options.length > 0) {
-        const optData = options.map((o: { label: string; value: string; sequence: number; isCorrect?: boolean; scoreValue?: number }, idx: number) => ({
+        const optData = options.map((o: { label: string; value: string; sequence: number; isCorrect?: boolean; scoreValue?: number; imageUrl?: string }, idx: number) => ({
           questionId: question.id,
           label: String(o.label ?? o.value),
           value: String(o.value),
           sequence: Number(o.sequence ?? idx + 1),
           isCorrect: Boolean(o.isCorrect),
           scoreValue: o.scoreValue !== undefined ? Number(o.scoreValue) : o.isCorrect ? 1 : 0,
+          imageUrl: o.imageUrl ? String(o.imageUrl) : null,
         }));
         await tx.questionOption.createMany({ data: optData });
       }

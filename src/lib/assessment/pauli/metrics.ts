@@ -1,41 +1,34 @@
+// LEGACY COMPAT — now delegates to spec-compliant engine (Sec 17-22)
+// Keep signature for existing imports; new code should import from ./engine directly.
+import { intervalsFromPerformances, analyzePauli } from "./engine";
+import { calcRhythmLabel } from "./patterns";
+
+/** @deprecated gunakan analyzePauli dari ./engine — dipertahankan untuk kompatibilitas */
 export function calcMetrics(intervals: Array<{ attempt: number; correct: number; incorrect: number; omission: number }>) {
-  const totalAttempt = intervals.reduce((a, i) => a + i.attempt, 0);
+  // Map attempt -> performance per spec
+  const performances = intervals.map((i) => i.attempt);
+  const wrongs = intervals.map((i) => i.incorrect);
+  const corrected = intervals.map(() => 0); // legacy tidak punya corrected
+  const pauliIntervals = intervalsFromPerformances(performances, {
+    wrongs: wrongs as Array<number | null>,
+    correcteds: corrected as Array<number | null>,
+  });
+  const { metrics } = analyzePauli({ intervals: pauliIntervals });
+
+  const totalAttempt = performances.reduce((a, b) => a + b, 0);
   const totalCorrect = intervals.reduce((a, i) => a + i.correct, 0);
   const totalIncorrect = intervals.reduce((a, i) => a + i.incorrect, 0);
   const totalOmission = intervals.reduce((a, i) => a + i.omission, 0);
   const accuracy = totalAttempt ? (totalCorrect / totalAttempt) * 100 : null;
   const errorRate = totalAttempt ? (totalIncorrect / totalAttempt) * 100 : null;
-  const meanOutput = intervals.length ? totalAttempt / intervals.length : 0;
 
-  const outputs = intervals.map((i) => i.attempt);
-  const mean = outputs.length ? outputs.reduce((a, b) => a + b, 0) / outputs.length : 0;
-  const variance = outputs.length ? outputs.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / outputs.length : 0;
-  const sd = Math.sqrt(variance);
-  const cv = mean ? (sd / mean) * 100 : 0;
-  const consistencyIndex = Math.max(0, 100 - cv);
-  const fluctuationIndex = cv;
+  const consistencyIndex = metrics.coefficientVariation != null ? Math.max(0, 100 - metrics.coefficientVariation) : 0;
+  const fluctuationIndex = metrics.coefficientVariation ?? 0;
 
-  const early = intervals.slice(0, Math.ceil(intervals.length * 0.25));
-  const late = intervals.slice(Math.floor(intervals.length * 0.75));
-  const earlyMean = early.length ? early.reduce((a, i) => a + i.attempt, 0) / early.length : 0;
-  const lateMean = late.length ? late.reduce((a, i) => a + i.attempt, 0) / late.length : 0;
-  const enduranceIndex = earlyMean ? (lateMean / earlyMean) * 100 : null;
-
-  const slope = (() => {
-    const n = intervals.length;
-    if (n < 2) return 0;
-    const xs = intervals.map((_, i) => i);
-    const ys = outputs;
-    const meanX = xs.reduce((a, b) => a + b, 0) / n;
-    const num = xs.reduce((a, x, i) => a + (x - meanX) * (ys[i] - mean), 0);
-    const den = xs.reduce((a, x) => a + Math.pow(x - meanX, 2), 0);
-    return den ? num / den : 0;
-  })();
-
-  let rhythm: "STABLE" | "ACCELERATING" | "DECELERATING" | "FLUCTUATING" | "IRREGULAR" = "STABLE";
-  if (cv > 20) rhythm = "FLUCTUATING";
-  else if (slope > 0.5) rhythm = "ACCELERATING";
-  else if (slope < -0.5) rhythm = "DECELERATING";
+  // Use spec-correct slope & cv for rhythm (Sec 23 — IRREGULAR reachable)
+  const cv = metrics.coefficientVariation ?? 0;
+  const slope = metrics.slope ?? 0;
+  const rhythm = calcRhythmLabel(cv, slope);
 
   return {
     totalAttempt,
@@ -44,14 +37,21 @@ export function calcMetrics(intervals: Array<{ attempt: number; correct: number;
     totalOmission,
     accuracy,
     errorRate,
-    meanOutput,
+    meanOutput: metrics.meanPerformance ?? 0,
     consistencyIndex,
     fluctuationIndex,
-    enduranceIndex,
-    slope,
+    enduranceIndex: metrics.enduranceIndex,
+    slope: metrics.slope ?? 0,
     rhythm,
-    mean,
-    sd,
-    cv,
+    mean: metrics.meanPerformance ?? 0,
+    sd: metrics.standardDeviation ?? 0,
+    cv: metrics.coefficientVariation ?? 0,
+    // tambahan spec-compliant
+    _metrics: metrics,
   };
 }
+
+// Re-export engine untuk migrasi mudah
+export { analyzePauli, intervalsFromPerformances, seededDemoPerformances } from "./engine";
+export { DEFAULT_PAULI_CONFIG, getIntervalNumber, getIntervalTimeRange } from "./config";
+export { DEFAULT_SCORING_PROFILE } from "./types";

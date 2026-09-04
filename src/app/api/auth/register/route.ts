@@ -12,9 +12,10 @@ export async function POST(req: NextRequest) {
   if (exists) return NextResponse.json({ error: "Username/email sudah dipakai" }, { status: 409 });
 
   const tenant = await prisma.tenant.findFirst({ where: { slug: "demo" } });
+  if (!tenant) return NextResponse.json({ error: "Tenant demo tidak tersedia — hubungi admin" }, { status: 500 });
   const passwordHash = await bcrypt.hash(password, 12);
   const user = await prisma.user.create({
-    data: { name, username, email: email || null, passwordHash, role: "PARTICIPANT", tenantId: tenant?.id ?? null },
+    data: { name, username, email: email || null, passwordHash, role: "PARTICIPANT", tenantId: tenant.id },
   });
 
   const token = await signToken({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: user.tenantId });

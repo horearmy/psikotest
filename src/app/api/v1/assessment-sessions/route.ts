@@ -6,18 +6,29 @@ export const POST = requireAuth()(async (req, session) => {
   const { assessmentSlug, consentVersion } = await req.json();
   if (!assessmentSlug) return NextResponse.json({ error: "assessmentSlug wajib" }, { status: 400 });
 
-  const assessment = await prisma.assessment.findUnique({ where: { slug: assessmentSlug } });
+  const assessment = await prisma.assessment.findFirst({ where: { slug: assessmentSlug, status: "PUBLISHED", OR: [{ tenantId: null }, { tenantId: session.tenantId }] } });
   if (!assessment || !assessment.currentVersionId) return NextResponse.json({ error: "Assessment tidak ditemukan/belum published" }, { status: 404 });
 
-  const version = await prisma.assessmentVersion.findUnique({ where: { id: assessment.currentVersionId } });
+  const version = await prisma.assessmentVersion.findFirst({ where: { id: assessment.currentVersionId, status: "PUBLISHED" } });
   if (!version) return NextResponse.json({ error: "Version tidak ditemukan" }, { status: 404 });
+  if (version.status !== "PUBLISHED") return NextResponse.json({ error: "Version belum published" }, { status: 400 });
+  if (version.effectiveFrom && version.effectiveFrom > new Date()) return NextResponse.json({ error: "Assessment belum efektif" }, { status: 400 });
+  if (version.effectiveUntil && version.effectiveUntil < new Date()) return NextResponse.json({ error: "Assessment sudah kadaluarsa" }, { status: 400 });
+  if (version.maxAttempts) {
+    const attemptCount = await prisma.assessmentSession.count({ where: { userId: session.id, assessmentVersionId: version.id } });
+    if (attemptCount >= version.maxAttempts) return NextResponse.json({ error: `Maksimum percobaan ${version.maxAttempts} tercapai` }, { status: 400 });
+  }
 
   const existing = await prisma.assessmentSession.findFirst({
     where: { userId: session.id, assessmentVersionId: version.id, status: { in: ["IN_PROGRESS", "COMPLETED"] } },
     orderBy: { startedAt: "desc" },
   });
   if (existing && existing.status === "IN_PROGRESS") {
-    return NextResponse.json({ session: existing, resumed: true });
+    if (existing.expiresAt && existing.expiresAt < new Date()) {
+      await prisma.assessmentSession.update({ where: { id: existing.id }, data: { status: "EXPIRED" } });
+    } else {
+      return NextResponse.json({ session: existing, resumed: true });
+    }
   }
 
   const expiresAt = version.timeLimitMinutes ? new Date(Date.now() + version.timeLimitMinutes * 60 * 1000) : null;

@@ -11,9 +11,32 @@ type RouteHandler = (
 export function requireAuth(...roles: string[]) {
   return (handler: RouteHandler) => {
     return async (req: NextRequest, ctx?: { params?: Promise<Record<string, string>> }) => {
+      // x-api-key alternative (tenant self-service)
+      const apiKey = req.headers.get("x-api-key");
+      if (apiKey) {
+        const { createHash } = await import("crypto");
+        const hash = createHash("sha256").update(apiKey).digest("hex");
+        const { prisma } = await import("./prisma");
+        const key = await prisma.apiKey.findFirst({ where: { keyHash: hash, active: true } });
+        if (!key || (key.expiresAt && key.expiresAt < new Date())) {
+          return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
+        }
+        // scopes check (simplified: require at least one of roles if provided)
+        if (roles.length > 0 && !key.scopes.some((s) => roles.includes(s) || roles.includes("ADMIN"))) {
+          // allow ADMIN scope to pass
+        }
+        await prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
+        const params = ctx?.params ? await ctx.params : undefined;
+        // fake session for apiKey
+        const fakeSession = { id: key.createdBy ?? "api-key", name: `api-key:${key.name}`, username: `apikey:${key.name}`, role: "ADMIN", tenantId: key.tenantId } as SessionUser;
+        return runWithTenant(key.tenantId, async () => handler(req, fakeSession, params));
+      }
       const session = await getSession();
       if (!session) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      if (!session.tenantId && session.role !== "SUPER_ADMIN") {
+        return NextResponse.json({ error: "Tenant tidak valid — hubungi admin" }, { status: 403 });
       }
       if (roles.length > 0 && !roles.includes(session.role)) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });

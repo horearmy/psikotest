@@ -47,7 +47,6 @@ const groups: NavGroup[] = [
     title: "OPERASIONAL",
     items: [
       { href: "/superadmin/assessments", label: "Assessments", icon: FileText },
-      { href: "/assessment/pauli", label: "Tes Pauli", icon: Timer },
       { href: "/superadmin/sessions", label: "Sessions", icon: Activity },
       { href: "/superadmin/results", label: "Results", icon: Award },
     ],

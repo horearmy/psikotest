@@ -10,8 +10,12 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
   const version = await prisma.assessmentVersion.findFirst({ where: { id: versionId, assessmentId }, include: { questions: true, sections: true } });
   if (!version) return NextResponse.json({ error: "Version tidak ditemukan" }, { status: 404 });
 
-  if (version.status !== "APPROVED" && version.status !== "REVIEW" && version.status !== "DRAFT") {
-    return NextResponse.json({ error: `Tidak bisa publish dari status ${version.status}. Harus APPROVED` }, { status: 400 });
+  if (version.status !== "APPROVED") {
+    return NextResponse.json({ error: `Tidak bisa publish dari status ${version.status}. Harus APPROVED (alur DRAFT→REVIEW→APPROVED→PUBLISHED)` }, { status: 400 });
+  }
+  const approvedReview = await prisma.assessmentReview.findFirst({ where: { versionId, decision: "APPROVED" } });
+  if (!approvedReview) {
+    return NextResponse.json({ error: "Harus ada review APPROVED sebelum publish" }, { status: 400 });
   }
 
   if (version.questions.length === 0) return NextResponse.json({ error: "Tidak bisa publish: belum ada soal" }, { status: 400 });
@@ -21,10 +25,10 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
   if (duplicateSeq.length > 0) return NextResponse.json({ error: "Validasi gagal: duplicate sequence" }, { status: 400 });
 
   await prisma.$transaction(async (tx) => {
-    await tx.assessmentVersion.update({ where: { id: versionId }, data: { status: "PUBLISHED", effectiveFrom: new Date() } });
+    await tx.assessmentVersion.update({ where: { id: versionId }, data: { status: "PUBLISHED", effectiveFrom: new Date(), effectiveUntil: null } });
     await tx.assessment.update({ where: { id: assessmentId }, data: { status: "PUBLISHED", currentVersionId: versionId } });
-    // Archive other published versions
-    await tx.assessmentVersion.updateMany({ where: { assessmentId, id: { not: versionId }, status: "PUBLISHED" }, data: { status: "ARCHIVED" } });
+    // Archive other published versions + set effectiveUntil
+    await tx.assessmentVersion.updateMany({ where: { assessmentId, id: { not: versionId }, status: "PUBLISHED" }, data: { status: "ARCHIVED", effectiveUntil: new Date() } });
   });
 
   await logAudit(session, "VERSION_PUBLISHED", "ASSESSMENT", { newData: { versionId, assessmentId } }, req as NextRequest);
