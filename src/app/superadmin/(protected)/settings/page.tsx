@@ -56,7 +56,7 @@ export default function SettingsPage() {
       <Card>
         <CardHeader><CardTitle className="text-base">MFA TOTP</CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          <div className="text-sm">Status: {enabled === null ? "Loading..." : enabled ? "Aktif ✅" : "Nonaktif"}</div>
+          <div className="text-sm">Status: {enabled === null ? "Memuat..." : enabled ? "Aktif ✅" : "Nonaktif"}</div>
           <Button onClick={setup}>Generate QR & Secret</Button>
           {secret && <div className="text-xs break-all">Secret: <code>{secret}</code></div>}
           {qr && <img src={qr} alt="QR" className="h-48 w-48 border rounded-xl" />}

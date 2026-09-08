@@ -22,10 +22,9 @@ import {
 } from "lucide-react";
 
 const featured = [
-  { slug: "pauli", category: "Kinerja Kerja", name: "Pauli — Kraepelin", purpose: "60 menit • 20 interval × 3 menit • Pauligram + 9 skor turunan + norma terpadu", duration: "60 menit", itemCount: 20, audience: "Workplace / HRD", availability: "Norma terpadu PANDUAN-PAULI-TERPADU-v1.0" },
-  { slug: "cfit-sample", category: "Intelligence", name: "CFIT — Sample", purpose: "Non-verbal fluid reasoning • Skala non-verbal terstandar", duration: "30 menit", itemCount: 40, audience: "Professional", availability: "Sample engine — bukan instrumen resmi" },
-  { slug: "ist-sample", category: "Intelligence", name: "IST — Sample", purpose: "Multidimensional • Verbal • Numerikal • Abstrak • Memori", duration: "45 menit", itemCount: 60, audience: "Professional" },
-  { slug: "c3-sample", category: "Mechanical Reasoning", name: "C3 — Mekanik", purpose: "Dasar Pengertian Mekanik • Gears • Levers • Pulleys", duration: "25 menit", itemCount: 30, audience: "Education / Workplace" },
+  { slug: "pauli", category: "Kinerja Kerja", name: "Pauli — Kraepelin", purpose: "60 menit • 20 interval × 3 menit • Pauligram + 9 skor turunan + norma terpadu", duration: "60 menit", itemCount: 20, audience: "Tempat Kerja / HRD", availability: "Norma terpadu PANDUAN-PAULI-TERPADU-v1.0", imageUrl: "/images/pauli.png" },
+  { slug: "ist-amthauer", category: "Kecerdasan", name: "IST Amthauer", purpose: "9 subtes SE/WA/AN/GE/RA/ZR/FA/WU/ME • 71 menit • WU 5 opsi gambar", duration: "71 menit", itemCount: 176, audience: "Profesional", availability: "FREE 45 soal trial (5 per subtest) • Terdaftar 176 penuh (WU A-E)", imageUrl: "/images/ist-intelligenz.png" },
+  { slug: "cfit-sample", category: "Kecerdasan", name: "CFIT — Sample", purpose: "Non-verbal fluid reasoning • Skala non-verbal terstandar", duration: "30 menit", itemCount: 40, audience: "Profesional", availability: "Sample engine — bukan instrumen resmi" },
 ];
 
 const steps = [
@@ -65,22 +64,22 @@ export default function Home() {
                   <span className="hidden text-slate-400 sm:inline">•</span>
                   <span className="hidden text-slate-500 sm:inline">Deterministic • Immutable • Audited</span>
                 </div>
-                <h1 className="mt-6 text-4xl font-bold leading-[0.9] tracking-tight sm:text-[54px]">
-                  Understand
+                <h1 className="mt-6 text-4xl font-black leading-[0.85] tracking-tight sm:text-[52px]">
+                  <span className="tracking-tight">KENALI DIRIMU.</span>
                   <br />
-                  Yourself.
+                  <span className="tracking-tight">UKUR POTENSIMU.</span>
                   <br />
-                  <span className="bg-gradient-to-r from-violet-700 via-indigo-600 to-blue-500 bg-clip-text text-transparent">Measure What Matters.</span>
+                  <span className="mt-3 block bg-gradient-to-r from-violet-700 via-indigo-600 to-blue-500 bg-clip-text text-transparent text-[18px] font-bold leading-tight tracking-tight sm:text-[24px] sm:leading-[1.15]">Temukan kekuatan, kemampuan, dan pola berpikirmu.</span>
                 </h1>
                 <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-slate-600">
                   Platform asesmen psikologi <span className="font-semibold text-slate-900">konfigurabel & terpercaya</span> — satu engine untuk CFIT, IST, Army Alpha, C3, EPP, MPPI. Scoring deterministik, norm conversion resmi, dan professional review. <span className="text-violet-700">Bukan kuis hardcode.</span>
                 </p>
                 <div className="mt-7 flex flex-wrap gap-3">
                   <Button asChild size="lg" className="rounded-full px-7 shadow-lg shadow-violet-200">
-                    <Link href="/assessment">Explore Assessments <ArrowRight className="ml-1 h-4 w-4" /></Link>
+                    <Link href="/assessment">Jelajahi Asesmen <ArrowRight className="ml-1 h-4 w-4" /></Link>
                   </Button>
                   <Button asChild variant="outline" size="lg" className="rounded-full bg-white">
-                    <Link href="/assessment">Find My Assessment</Link>
+                    <Link href="/assessment">Cari Asesmen Saya</Link>
                   </Button>
                   <DemoButton variant="outline" size="lg" className="rounded-full bg-white" />
                 </div>
@@ -108,7 +107,7 @@ export default function Home() {
                 <Card className="overflow-hidden rounded-[28px] border-violet-100 shadow-2xl shadow-violet-100">
                   <div className="bg-gradient-to-r from-violet-700 via-indigo-600 to-blue-600 px-6 py-4 text-white">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-medium"><Timer className="h-3.5 w-3.5" /> Live Session • Autosave</span>
+                      <span className="inline-flex items-center gap-1.5 font-medium"><Timer className="h-3.5 w-3.5" /> Sesi Langsung • Simpan Otomatis</span>
                       <span className="rounded-full bg-white/20 px-3 py-1 backdrop-blur">42% • 12:34</span>
                     </div>
                     <div className="mt-3 flex items-center justify-between">
@@ -197,10 +196,10 @@ export default function Home() {
           <div className="absolute inset-0 -z-10 rounded-[32px] bg-gradient-to-br from-violet-50 via-white to-blue-50 opacity-60 blur-2xl" />
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight">Featured Assessments</h2>
+              <h2 className="text-2xl font-bold tracking-tight">Asesmen Unggulan</h2>
               <p className="mt-1 max-w-xl text-sm text-slate-500">Engine placeholder — konten resmi dimuat setelah authorized specification & professional review.</p>
             </div>
-            <Button asChild variant="ghost" className="rounded-full border border-violet-200 bg-white"><Link href="/assessment">View catalog <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
+            <Button asChild variant="ghost" className="rounded-full border border-violet-200 bg-white"><Link href="/assessment">Lihat Katalog <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {featured.map((a) => <AssessmentCard key={a.slug} {...a} />)}
@@ -212,8 +211,8 @@ export default function Home() {
             <Card className="rounded-3xl border-violet-100 bg-gradient-to-br from-violet-600 to-indigo-600 text-white">
               <CardContent className="p-6"><div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-white/20"><Sparkles className="h-4 w-4" /></div><div className="mt-3 font-semibold">Satu Engine, Banyak Instrumen</div><p className="mt-2 text-sm leading-relaxed text-violet-100">Versioning immutable, scoring terpisah dari interpretasi & AI. Tidak ada hardcode di UI.</p></CardContent>
             </Card>
-            <Card className="rounded-3xl"><CardContent className="p-6"><div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-emerald-500 text-white"><Users className="h-4 w-4" /></div><div className="mt-3 font-semibold">For Professionals</div><p className="mt-2 text-sm leading-relaxed text-slate-600">Review workflow, metodologi snapshot, dan report verifiable dengan Report ID untuk keputusan penting.</p><Button asChild variant="link" className="px-0"><Link href="/professional">Learn more →</Link></Button></CardContent></Card>
-            <Card className="rounded-3xl"><CardContent className="p-6"><div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-blue-600 text-white"><Building2 className="h-4 w-4" /></div><div className="mt-3 font-semibold">For Organizations</div><p className="mt-2 text-sm leading-relaxed text-slate-600">Campaign, bulk invitations, aggregate analytics dengan consent & tenant isolation.</p><Button asChild variant="link" className="px-0"><Link href="/organization">For organizations →</Link></Button></CardContent></Card>
+            <Card className="rounded-3xl"><CardContent className="p-6"><div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-emerald-500 text-white"><Users className="h-4 w-4" /></div><div className="mt-3 font-semibold">Untuk Profesional</div><p className="mt-2 text-sm leading-relaxed text-slate-600">Review workflow, metodologi snapshot, dan report verifiable dengan Report ID untuk keputusan penting.</p><Button asChild variant="link" className="px-0"><Link href="/professional">Learn more →</Link></Button></CardContent></Card>
+            <Card className="rounded-3xl"><CardContent className="p-6"><div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-blue-600 text-white"><Building2 className="h-4 w-4" /></div><div className="mt-3 font-semibold">Untuk Organisasi</div><p className="mt-2 text-sm leading-relaxed text-slate-600">Campaign, bulk invitations, aggregate analytics dengan consent & tenant isolation.</p><Button asChild variant="link" className="px-0"><Link href="/organization">For organizations →</Link></Button></CardContent></Card>
           </div>
         </section>
 
@@ -226,8 +225,8 @@ export default function Home() {
                 <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-300">Mulai dari sample engine untuk validasi, lalu muat instrumen berlisensi setelah review. Semua hasil immutable & audited.</p>
               </div>
               <div className="flex flex-wrap gap-3 lg:justify-end">
-                <Button asChild size="lg" className="rounded-full bg-white text-slate-900 hover:bg-slate-100"><Link href="/assessment">Explore Assessments</Link></Button>
-                <Button asChild size="lg" variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10"><Link href="/superadmin/login">Portal Superadmin</Link></Button>
+                <Button asChild size="lg" className="rounded-full bg-white text-slate-900 hover:bg-slate-100"><Link href="/assessment">Jelajahi Asesmen</Link></Button>
+                <Button asChild variant="outline" size="lg" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10"><Link href="/superadmin/login">Portal Superadmin</Link></Button>
               </div>
             </div>
           </div>

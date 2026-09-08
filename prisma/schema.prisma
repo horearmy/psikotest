@@ -198,6 +198,8 @@ model AssessmentSection {
   timeLimitSeconds   Int?
   navigationPolicy   String   @default("FREE")
   randomizeQuestions Boolean  @default(false)
+  instructions       String?  @db.Text
+  examples           Json?
   createdAt          DateTime @default(now())
 
   version         AssessmentVersion                    @relation(fields: [versionId], references: [id], onDelete: Cascade)

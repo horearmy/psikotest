@@ -47,7 +47,7 @@ export default async function OrganizationPage() {
 
         <div className="mt-6 flex gap-2">
           <Button asChild><Link href="/admin/assessments">Ke Admin Builder</Link></Button>
-          <Button asChild variant="outline"><Link href="/dashboard">Dashboard</Link></Button>
+          <Button asChild variant="outline"><Link href="/dashboard">Dasbor</Link></Button>
         </div>
       </main>
       <SiteFooter />

@@ -9,7 +9,23 @@ export const POST = requireAuth()(async (req, session) => {
   const assessment = await prisma.assessment.findFirst({ where: { slug: assessmentSlug, status: "PUBLISHED", OR: [{ tenantId: null }, { tenantId: session.tenantId }] } });
   if (!assessment || !assessment.currentVersionId) return NextResponse.json({ error: "Assessment tidak ditemukan/belum published" }, { status: 404 });
 
-  const version = await prisma.assessmentVersion.findFirst({ where: { id: assessment.currentVersionId, status: "PUBLISHED" } });
+  // Trial gate: demo tenant or limits.trial → use 1.0-trial if exists (IST 45 soal = 5 per subtes)
+  let version: Awaited<ReturnType<typeof prisma.assessmentVersion.findFirst>> = null;
+  try {
+    if (session.tenantId) {
+      const tenant = await prisma.tenant.findUnique({ where: { id: session.tenantId } });
+      const isTrial = tenant?.slug === "demo" || (tenant?.limits as unknown as Record<string, unknown> | null)?.["trial"] === true;
+      if (isTrial) {
+        const trialVersion = await prisma.assessmentVersion.findFirst({ where: { assessmentId: assessment.id, version: "1.0-trial", status: "PUBLISHED" } });
+        if (trialVersion) {
+          version = trialVersion;
+        }
+      }
+    }
+  } catch {}
+  if (!version) {
+    version = await prisma.assessmentVersion.findFirst({ where: { id: assessment.currentVersionId, status: "PUBLISHED" } });
+  }
   if (!version) return NextResponse.json({ error: "Version tidak ditemukan" }, { status: 404 });
   if (version.status !== "PUBLISHED") return NextResponse.json({ error: "Version belum published" }, { status: 400 });
   if (version.effectiveFrom && version.effectiveFrom > new Date()) return NextResponse.json({ error: "Assessment belum efektif" }, { status: 400 });
@@ -40,7 +56,7 @@ export const POST = requireAuth()(async (req, session) => {
       tenantId: session.tenantId,
       status: "IN_PROGRESS",
       expiresAt,
-      consentVersion: consentVersion ?? "1.0",
+      consentVersion: consentVersion ?? (version.version === "1.0-trial" ? "1.0-trial" : "1.0"),
       consentAcceptedAt: new Date(),
       progress: 0,
     },

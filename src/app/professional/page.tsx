@@ -8,7 +8,7 @@ export default function ProfessionalPage() {
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
-        <h1 className="text-3xl font-bold">Professional</h1>
+        <h1 className="text-3xl font-bold">Profesional</h1>
         <p className="mt-1 text-sm text-slate-500">Workflow review, metodologi snapshot, dan report verifiable untuk penggunaan profesional.</p>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           <Card><CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-4 w-4" /> Review</CardTitle></CardHeader><CardContent className="text-sm text-slate-600">DRAFT → REVIEW → REVISION_REQUESTED → APPROVED → PUBLISHED → ARCHIVED</CardContent></Card>

@@ -7,144 +7,406 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { QuestionRenderer } from "@/components/assessment/question/question-renderer";
 
+type Section = {
+  id: string;
+  name: string;
+  sequence: number;
+  timeLimitSeconds: number | null;
+  instructions: string | null;
+  examples: unknown;
+  description?: string | null;
+};
+
 type Question = {
   id: string;
+  sectionId: string;
   sequence: number;
   prompt: string;
   responseType: string;
   stimulusType: string;
   stimulusAsset: { url: string } | null;
+  stimulusText?: string | null;
   options: { value: string; label: string; sequence: number }[];
 };
+
+function getCsrf() {
+  return document.cookie.split("; ").find((s) => s.startsWith("csrf_token="))?.split("=")[1] ?? "";
+}
 
 export function AssessmentSessionClient({ slug }: { slug: string }) {
   const router = useRouter();
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [idx, setIdx] = useState(0);
   const [progress, setProgress] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
+  const [sectionTimeLeft, setSectionTimeLeft] = useState<Record<string, number>>({});
+  const [showInstructions, setShowInstructions] = useState<Section | null>(null);
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  const [pendingNav, setPendingNav] = useState<(() => void) | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const sectionTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const seenSectionsRef = useRef<Set<string>>(new Set());
 
+  const isTrial = questions.length === 45;
+  const currentQ = questions[idx];
+  const currentSection = currentQ ? sections.find((s) => s.id === currentQ.sectionId) ?? null : null;
+  // 1-176 global ordering: sort by section sequence then question sequence
+  const sortedQuestions = questions; // already sorted server side by sectionId asc, sequence asc; ensure global 1-176
+
+  // Group questions by section for sidebar
+  const sectionGroups = sections.map((sec) => ({
+    section: sec,
+    qs: sortedQuestions.filter((q) => q.sectionId === sec.id),
+  }));
+
+  // Initialize session
   useEffect(() => {
     async function init() {
       const res = await fetch("/api/v1/assessment-sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
-        body: JSON.stringify({ assessmentSlug: slug, consentVersion: "1.0" }),
+        body: JSON.stringify({ assessmentSlug: slug, consentVersion: isTrial ? "1.0-trial" : "1.0" }),
       });
-      if (res.status === 401) { router.push("/login"); return; }
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
       const data = await res.json();
-      if (!res.ok) { alert(data.error || "Gagal buat sesi"); return; }
+      if (!res.ok) {
+        alert(data.error || "Gagal buat sesi");
+        return;
+      }
       const sid = data.session.id as string;
       setSessionId(sid);
-      const detail = await fetch(`/api/v1/assessment-sessions/${sid}`, { headers: { "x-csrf-token": getCsrf() } }).then(r=>r.json());
-      setQuestions(detail.assessmentVersion.questions as Question[]);
+      const detail = await fetch(`/api/v1/assessment-sessions/${sid}`, { headers: { "x-csrf-token": getCsrf() } }).then((r) => r.json());
+      const fetchedSections = (detail.assessmentVersion.sections as Section[]) ?? [];
+      const fetchedQuestions = (detail.assessmentVersion.questions as Question[]) ?? [];
+      // Ensure 1-176 ordering: sort by sections sequence then question sequence
+      const secOrder = new Map(fetchedSections.map((s) => [s.id, s.sequence]));
+      fetchedQuestions.sort((a, b) => {
+        const sa = secOrder.get(a.sectionId) ?? 0;
+        const sb = secOrder.get(b.sectionId) ?? 0;
+        if (sa !== sb) return sa - sb;
+        return a.sequence - b.sequence;
+      });
+      fetchedSections.sort((a, b) => a.sequence - b.sequence);
+      setSections(fetchedSections);
+      setQuestions(fetchedQuestions);
+      // init per-section timers
+      const initTimers: Record<string, number> = {};
+      for (const sec of fetchedSections) {
+        if (sec.timeLimitSeconds) initTimers[sec.id] = sec.timeLimitSeconds;
+      }
+      setSectionTimeLeft(initTimers);
       const ansMap: Record<string, unknown> = {};
       for (const a of detail.answers as { questionId: string; response: unknown }[]) ansMap[a.questionId] = a.response;
       setAnswers(ansMap);
       setProgress(detail.progress ?? 0);
       if (detail.expiresAt) {
         const diff = new Date(detail.expiresAt).getTime() - Date.now();
-        setTimeLeft(Math.max(0, Math.floor(diff/1000)));
+        setTimeLeft(Math.max(0, Math.floor(diff / 1000)));
       }
       setLoading(false);
+      // Show instructions for first section if exists
+      if (fetchedSections[0]?.instructions && !seenSectionsRef.current.has(fetchedSections[0].id)) {
+        setShowInstructions(fetchedSections[0]);
+        seenSectionsRef.current.add(fetchedSections[0].id);
+      }
     }
     init();
   }, [slug, router]);
 
+  // Global timer
   useEffect(() => {
     if (timeLeft === null) return;
     if (timeLeft <= 0) return;
-    timerRef.current = setTimeout(()=> setTimeLeft(t=> t!==null ? t-1 : null), 1000);
-    return ()=> { if(timerRef.current) clearTimeout(timerRef.current); };
+    timerRef.current = setTimeout(() => setTimeLeft((t) => (t !== null ? t - 1 : null)), 1000);
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
   }, [timeLeft]);
 
-  // Heartbeat 30s + visibility + beforeunload (P1)
+  // Per-section timer
+  useEffect(() => {
+    if (!currentSection?.timeLimitSeconds) return;
+    const secId = currentSection.id;
+    if (sectionTimeLeft[secId] === undefined || sectionTimeLeft[secId] <= 0) return;
+    sectionTimerRef.current = setTimeout(() => {
+      setSectionTimeLeft((prev) => ({ ...prev, [secId]: Math.max(0, (prev[secId] ?? 0) - 1) }));
+    }, 1000);
+    return () => {
+      if (sectionTimerRef.current) clearTimeout(sectionTimerRef.current);
+    };
+  }, [sectionTimeLeft, currentSection]);
+
+  // Section change: show instructions if not seen
+  useEffect(() => {
+    if (!currentSection) return;
+    if (currentSection.instructions && !seenSectionsRef.current.has(currentSection.id)) {
+      setShowInstructions(currentSection);
+      seenSectionsRef.current.add(currentSection.id);
+    }
+  }, [currentSection]);
+
+  // Heartbeat + leave confirmation
   useEffect(() => {
     if (!sessionId) return;
-    const beat = () => fetch(`/api/v1/assessment-sessions/${sessionId}/heartbeat`, { method: "POST", headers: { "x-csrf-token": getCsrf() } }).catch(()=>{});
+    const beat = () => fetch(`/api/v1/assessment-sessions/${sessionId}/heartbeat`, { method: "POST", headers: { "x-csrf-token": getCsrf() } }).catch(() => {});
     const id = setInterval(beat, 30000);
-    const onVis = () => { if (document.visibilityState === "visible") beat(); };
-    const onBeforeUnload = () => { try { navigator.sendBeacon(`/api/v1/assessment-sessions/${sessionId}/heartbeat`, ""); } catch {} };
+    const onVis = () => {
+      if (document.visibilityState === "visible") beat();
+    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+      try {
+        navigator.sendBeacon(`/api/v1/assessment-sessions/${sessionId}/heartbeat`, "");
+      } catch {}
+    };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("beforeunload", onBeforeUnload);
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("beforeunload", onBeforeUnload); };
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
   }, [sessionId]);
 
-  const q = questions[idx];
-  function getCsrf(){ return document.cookie.split("; ").find(s=>s.startsWith("csrf_token="))?.split("=")[1] ?? ""; }
-
-  const autosave = useCallback(async (questionId: string, response: unknown) => {
-    if (!sessionId) return;
-    setSaving(true);
-    const res = await fetch(`/api/v1/assessment-sessions/${sessionId}/answers`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
-      body: JSON.stringify({ questionId, response }),
-    });
-    const data = await res.json();
-    if (res.ok) setProgress(data.progress);
-    setSaving(false);
-  }, [sessionId]);
+  const autosave = useCallback(
+    async (questionId: string, response: unknown) => {
+      if (!sessionId) return;
+      setSaving(true);
+      const res = await fetch(`/api/v1/assessment-sessions/${sessionId}/answers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+        body: JSON.stringify({ questionId, response }),
+      });
+      const data = await res.json();
+      if (res.ok) setProgress(data.progress);
+      setSaving(false);
+    },
+    [sessionId]
+  );
 
   const handleChange = (v: unknown) => {
-    if (!q) return;
-    setAnswers(prev => ({ ...prev, [q.id]: v }));
-    autosave(q.id, v);
+    if (!currentQ) return;
+    // Lock if section time expired
+    if (currentSection && sectionTimeLeft[currentSection.id] === 0) return;
+    setAnswers((prev) => ({ ...prev, [currentQ.id]: v }));
+    autosave(currentQ.id, v);
+  };
+
+  const requestLeave = (action: () => void) => {
+    setPendingNav(() => action);
+    setShowLeaveConfirm(true);
   };
 
   const handleSubmit = async () => {
     if (!sessionId) return;
-    if (!confirm("Yakin submit? Jawaban akan dinilai server-side dan tidak dapat diubah.")) return;
+    setShowLeaveConfirm(false);
     const res = await fetch(`/api/v1/assessment-sessions/${sessionId}/score`, { method: "POST", headers: { "x-csrf-token": getCsrf() } });
     const data = await res.json();
-    if (!res.ok) { alert(data.error); return; }
+    if (!res.ok) {
+      alert(data.error);
+      return;
+    }
     router.push(`/results/${data.result.id}`);
   };
 
-  if (loading) return <div className="flex min-h-screen items-center justify-center">Loading session...</div>;
-  if (!q) return <div className="p-8 text-center">Tidak ada soal</div>;
+  const confirmLeave = () => {
+    if (pendingNav) pendingNav();
+    setShowLeaveConfirm(false);
+    setPendingNav(null);
+  };
+
+  const navigateIdx = (newIdx: number) => {
+    if (newIdx < 0 || newIdx >= sortedQuestions.length) return;
+    const targetQ = sortedQuestions[newIdx];
+    const targetSec = sections.find((s) => s.id === targetQ.sectionId);
+    // Lock check: if target section timer expired and user hasn't finished, block
+    if (targetSec && sectionTimeLeft[targetSec.id] === 0) {
+      const allAnswered = sortedQuestions.filter((q) => q.sectionId === targetSec.id).every((q) => answers[q.id] !== undefined);
+      if (!allAnswered) {
+        alert(`Waktu seksi ${targetSec.name} sudah habis — tidak dapat kembali`);
+        return;
+      }
+    }
+    setIdx(newIdx);
+  };
+
+  if (loading) return <div className="flex min-h-screen items-center justify-center">Memuat sesi...</div>;
+  if (!currentQ) return <div className="p-8 text-center">Tidak ada soal</div>;
+
+  const globalNumber = idx + 1;
+  const isAnswered = answers[currentQ.id] !== undefined;
+  const secLeft = currentSection ? sectionTimeLeft[currentSection.id] : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f8f7ff]">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-3xl flex-1 px-3 py-4 sm:px-6 sm:py-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <div className="truncate font-medium">{slug} — {idx+1}/{questions.length}</div>
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            {timeLeft !== null && <span role="timer" aria-live="polite" aria-atomic="true" className="rounded-full bg-white px-2.5 py-1 text-xs shadow border">⏱ {Math.floor(timeLeft/60)}:{String(timeLeft%60).padStart(2,"0")}</span>}
-            <span aria-live="polite" className="rounded-full bg-violet-600 px-2.5 py-1 text-xs text-white">{progress}% {saving && "· saving"}</span>
+      {/* Trial banner 45 soal */}
+      {isTrial && (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-800 sm:text-sm">
+          Mode Trial — 45 soal (5 per subtes) • versi 1.0-trial — Versi penuh 176 soal (1-176) untuk tenant berlisensi
+        </div>
+      )}
+      <div className="mx-auto flex w-full max-w-6xl flex-1 gap-4 px-3 py-4 sm:px-6 sm:py-6">
+        {/* Sidebar indicator red/green boxes */}
+        <aside className="hidden w-64 shrink-0 flex-col gap-3 sm:flex">
+          <Card className="rounded-2xl">
+            <CardContent className="p-3">
+              <div className="text-xs font-semibold">Navigasi Soal — 1-{questions.length} {questions.length === 176 ? "(176 penuh)" : questions.length === 45 ? "(45 trial)" : ""}</div>
+              <div className="mt-1 text-[11px] text-slate-500">Hijau=terjawab • Merah=belum • Ungu=aktif • Abu=terkunci waktu habis</div>
+              {sectionGroups.map(({ section, qs }) => (
+                <div key={section.id} className="mt-3">
+                  <div className="flex items-center justify-between text-[11px] font-medium">
+                    <span>{section.sequence}. {section.name}</span>
+                    <span className="text-slate-400">{section.timeLimitSeconds ? `${Math.floor((sectionTimeLeft[section.id] ?? section.timeLimitSeconds) / 60)}:${String((sectionTimeLeft[section.id] ?? section.timeLimitSeconds) % 60).padStart(2, "0")}` : "—"}</span>
+                  </div>
+                  {section.instructions && <div className="mt-1 rounded-lg bg-violet-50 p-1.5 text-[11px] leading-relaxed text-violet-700 line-clamp-2">{section.instructions}</div>}
+                  <div className="mt-1.5 grid grid-cols-5 gap-1">
+                    {qs.map((q) => {
+                      const globalIdx = sortedQuestions.findIndex((x) => x.id === q.id);
+                      const answered = answers[q.id] !== undefined;
+                      const isCurrent = globalIdx === idx;
+                      const locked = section.timeLimitSeconds !== null && (sectionTimeLeft[section.id] ?? 0) === 0 && !answered;
+                      return (
+                        <button
+                          key={q.id}
+                          onClick={() => navigateIdx(globalIdx)}
+                          disabled={locked}
+                          aria-label={`Soal ${globalIdx + 1} ${answered ? "(terjawab)" : "(belum)"}`}
+                          aria-current={isCurrent ? "step" : undefined}
+                          className={`flex h-7 items-center justify-center rounded-md text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 ${isCurrent ? "bg-violet-600 text-white" : answered ? "bg-emerald-500 text-white" : locked ? "bg-slate-200 text-slate-400 cursor-not-allowed" : "bg-red-100 text-red-700 border border-red-200"}`}
+                        >
+                          {globalIdx + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+          <Card className="rounded-2xl">
+            <CardContent className="p-3 text-xs">
+              <div className="font-semibold">Petunjuk Seksi</div>
+              {currentSection ? (
+                <div className="mt-1 space-y-1">
+                  <div className="font-medium text-violet-700">{currentSection.name}</div>
+                  {currentSection.instructions ? <div className="whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-[11px] leading-relaxed">{currentSection.instructions}</div> : <div className="text-slate-500">Tidak ada petunjuk khusus</div>}
+                  {(currentSection.examples as unknown) != null && <div className="rounded-lg border bg-white p-2 text-[11px]"><div className="font-medium">Contoh:</div><pre className="mt-1 whitespace-pre-wrap text-[11px]">{JSON.stringify(currentSection.examples as unknown as object, null, 2)}</pre></div>}
+                  <div className="text-[11px] text-slate-500">Waktu: {currentSection.timeLimitSeconds ? `${Math.round(currentSection.timeLimitSeconds / 60)} menit` : "tanpa batas"}</div>
+                </div>
+              ) : (
+                <div className="text-slate-500">—</div>
+              )}
+            </CardContent>
+          </Card>
+        </aside>
+
+        {/* Main content */}
+        <div className="flex flex-1 flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="truncate font-medium">
+              {slug} — {globalNumber}/{questions.length} {currentSection && `• ${currentSection.name}`} {isTrial && "(Trial 1.0-trial)"}
+            </div>
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              {secLeft !== null && currentSection?.timeLimitSeconds && (
+                <span className={`rounded-full px-2.5 py-1 text-xs shadow border ${secLeft <= 60 ? "bg-red-50 text-red-700 border-red-200" : "bg-white"}`}>⏱ Seksi {Math.floor(secLeft / 60)}:{String(secLeft % 60).padStart(2, "0")}</span>
+              )}
+              {timeLeft !== null && <span role="timer" aria-live="polite" aria-atomic="true" className="rounded-full bg-white px-2.5 py-1 text-xs shadow border">⏱ {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")}</span>}
+              <span aria-live="polite" className="rounded-full bg-violet-600 px-2.5 py-1 text-xs text-white">{progress}% {saving && "· saving"}</span>
+            </div>
+          </div>
+          <Progress value={(idx + 1) / questions.length * 100} className="mt-3 h-2" />
+          {/* Mobile sidebar dots */}
+          <div className="mt-3 flex flex-wrap gap-1.5 sm:hidden">
+            {sortedQuestions.map((q, i) => {
+              const answered = answers[q.id] !== undefined;
+              const sec = sections.find((s) => s.id === q.sectionId);
+              const locked = sec?.timeLimitSeconds !== null && (sec ? sectionTimeLeft[sec.id] : null) === 0 && !answered;
+              return (
+                <button
+                  key={q.id}
+                  onClick={() => navigateIdx(i)}
+                  disabled={locked}
+                  aria-label={`Soal ${i + 1}`}
+                  aria-current={i === idx ? "step" : undefined}
+                  className={`h-6 min-w-[12px] flex-1 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 ${i === idx ? "bg-violet-600" : answered ? "bg-emerald-500" : locked ? "bg-slate-300" : "bg-red-200"}`}
+                />
+              );
+            })}
+          </div>
+          {/* Section instructions display inline */}
+          {currentSection?.instructions && (
+            <div className="mt-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs leading-relaxed text-violet-800">
+              <span className="font-semibold">Petunjuk {currentSection.name}: </span>{currentSection.instructions.slice(0, 180)}{currentSection.instructions.length > 180 ? "…" : ""} <button onClick={() => setShowInstructions(currentSection)} className="ml-1 underline">lihat lengkap</button>
+            </div>
+          )}
+
+          <Card className="mt-4 rounded-2xl sm:rounded-3xl">
+            <CardContent className="p-4 sm:p-6">
+              <div className="mb-2 flex items-center justify-between text-[11px] text-slate-500">
+                <span>Soal {globalNumber} dari {questions.length} — ordering 1-{questions.length} (per seksi)</span>
+                <span className={isAnswered ? "text-emerald-600" : "text-red-600"}>{isAnswered ? "● Terjawab" : "○ Belum"}</span>
+              </div>
+              <QuestionRenderer
+                prompt={currentQ.prompt}
+                responseType={currentQ.responseType}
+                options={currentQ.options}
+                stimulusType={currentQ.stimulusType}
+                stimulusUrl={currentQ.stimulusAsset?.url ?? (currentQ.stimulusText as string) ?? null}
+                value={answers[currentQ.id]}
+                onChange={handleChange}
+              />
+              {secLeft === 0 && <div className="mt-3 rounded-xl bg-red-50 p-2 text-center text-xs text-red-700">Waktu seksi habis — jawaban terkunci. Lanjut ke seksi berikutnya.</div>}
+              <div className="mt-6 flex gap-2">
+                <Button variant="outline" className="flex-1 sm:flex-none min-h-[44px]" disabled={idx === 0} onClick={() => navigateIdx(idx - 1)}>Sebelumnya</Button>
+                {idx < questions.length - 1 ? (
+                  <Button className="flex-1 sm:flex-none min-h-[44px]" disabled={secLeft === 0} onClick={() => navigateIdx(idx + 1)}>Selanjutnya</Button>
+                ) : (
+                  <Button className="flex-1 sm:flex-none min-h-[44px] bg-emerald-600 hover:bg-emerald-700" onClick={() => requestLeave(handleSubmit)}>Kirim</Button>
+                )}
+                <Button variant="ghost" className="ml-auto min-h-[44px] text-xs" onClick={() => requestLeave(() => router.push("/dashboard"))}>Keluar</Button>
+              </div>
+              <p className="mt-3 text-center text-xs text-slate-400">Autosave • progress {progress}% • 360px+ optimized • skor server-side • per-section timer • leave confirmation</p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Section instructions modal */}
+      {showInstructions && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowInstructions(null)}>
+          <div className="max-h-[80vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-6" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-semibold">Petunjuk — {showInstructions.name}</h3>
+            <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{showInstructions.instructions}</div>
+            {(showInstructions.examples as unknown) != null && <div className="mt-3 rounded-xl border bg-slate-50 p-3 text-xs"><div className="font-medium">Contoh:</div><pre className="mt-1 whitespace-pre-wrap">{JSON.stringify(showInstructions.examples as unknown as object, null, 2)}</pre></div>}
+            {showInstructions.timeLimitSeconds && <div className="mt-2 text-xs text-slate-500">Waktu seksi: {Math.round(showInstructions.timeLimitSeconds / 60)} menit ({showInstructions.timeLimitSeconds}s)</div>}
+            <Button className="mt-4 w-full rounded-full" onClick={() => setShowInstructions(null)}>Mulai Seksi</Button>
           </div>
         </div>
-        <Progress value={(idx+1)/questions.length*100} className="mt-3 h-2" />
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {questions.map((_, i) => (
-            <button key={i} onClick={() => setIdx(i)} aria-label={`Soal ${i + 1} ${answers[questions[i].id] !== undefined ? "(terjawab)" : "(belum)"}`} aria-current={i === idx ? "step" : undefined} className={`h-6 min-w-[12px] flex-1 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 ${i === idx ? "bg-violet-600" : answers[questions[i].id] !== undefined ? "bg-emerald-500" : "bg-slate-200"}`} />
-          ))}
-        </div>
-        <Card className="mt-4 rounded-2xl sm:rounded-3xl">
-          <CardContent className="p-4 sm:p-6">
-            <QuestionRenderer
-              prompt={q.prompt}
-              responseType={q.responseType}
-              options={q.options}
-              stimulusType={q.stimulusType}
-              stimulusUrl={q.stimulusAsset?.url ?? null}
-              value={answers[q.id]}
-              onChange={handleChange}
-            />
-            <div className="mt-6 flex gap-2">
-              <Button variant="outline" className="flex-1 sm:flex-none min-h-[44px]" disabled={idx===0} onClick={()=> setIdx(i=> i-1)}>Previous</Button>
-              {idx < questions.length-1 ? <Button className="flex-1 sm:flex-none min-h-[44px]" onClick={()=> setIdx(i=> i+1)}>Next</Button> : <Button className="flex-1 sm:flex-none min-h-[44px] bg-emerald-600 hover:bg-emerald-700" onClick={handleSubmit}>Submit</Button>}
+      )}
+
+      {/* Leave confirmation modal */}
+      {showLeaveConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6">
+            <h3 className="font-semibold">Yakin keluar / submit?</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">Jawaban autosave, tapi seksi dengan timer terkunci tidak dapat diulang. Pastikan semua soal terjawab. Lanjutkan?</p>
+            <div className="mt-4 flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => { setShowLeaveConfirm(false); setPendingNav(null); }}>Batal</Button>
+              <Button className="flex-1 bg-violet-600 hover:bg-violet-700" onClick={confirmLeave}>Ya, Lanjutkan</Button>
             </div>
-            <p className="mt-3 text-center text-xs text-slate-400">Autosave • progress {progress}% • 360px+ optimized • skor server-side</p>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

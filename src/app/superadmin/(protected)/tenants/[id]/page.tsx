@@ -38,7 +38,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           {results.length === 0 ? <div className="text-sm text-slate-500">Belum ada hasil untuk tenant ini.</div> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="text-left text-xs text-slate-500"><tr><th className="py-2">Waktu</th><th>Peserta</th><th>Assessment</th><th>Score</th><th>Klasifikasi</th><th>Aksi</th></tr></thead>
+                <thead className="text-left text-xs text-slate-500"><tr><th className="py-2">Waktu</th><th>Peserta</th><th>Asesmen</th><th>Score</th><th>Klasifikasi</th><th>Aksi</th></tr></thead>
                 <tbody>
                   {results.map((r) => (
                     <tr key={r.id} className="border-t">

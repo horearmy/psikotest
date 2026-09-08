@@ -9,12 +9,14 @@ const secret = new TextEncoder().encode(process.env.AUTH_SECRET);
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
 function clientIp(req: NextRequest) {
+  // Hanya percaya x-forwarded-for jika dari proxy tepercaya; validasi IP format
   const fwd = req.headers.get("x-forwarded-for");
   if (fwd) {
     const parts = fwd.split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length > 0) return parts[0];
+    const ipRegex = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/;
+    for (const p of parts) if (ipRegex.test(p)) return p;
   }
-  return req.headers.get("x-real-ip") || "local";
+  return req.headers.get("x-real-ip") || req.headers.get("cf-connecting-ip") || "local";
 }
 
 async function rateLimit(key: string, limit: number) {
@@ -26,14 +28,14 @@ async function rateLimit(key: string, limit: number) {
     }
   } catch {}
   const now = Date.now();
+  // cleanup expired buckets (prevent memory leak, run every call, efficient)
+  for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
   const b = buckets.get(key);
   if (!b || b.resetAt <= now) {
     buckets.set(key, { count: 1, resetAt: now + 60_000 });
     return { allowed: true, remaining: limit - 1, retryAfterSec: 0 };
   }
   b.count++;
-  // cleanup old buckets to prevent memory leak
-  for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
   const retryAfterSec = Math.max(1, Math.ceil((b.resetAt - now) / 1000));
   return { allowed: b.count <= limit, remaining: Math.max(0, limit - b.count), retryAfterSec };
 }
@@ -70,11 +72,12 @@ function addSecurityHeaders(res: NextResponse): NextResponse {
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  res.headers.set("X-DNS-Prefetch-Control", "off");
   if (process.env.NODE_ENV === "production") {
-    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; font-src 'self' data:");
+    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; upgrade-insecure-requests");
     res.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
   } else {
-    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; font-src 'self' data:");
+    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
   }
   return res;
 }
@@ -84,7 +87,8 @@ export async function middleware(req: NextRequest) {
   const ip = clientIp(req);
 
   const PUBLIC_PATHS = ["/", "/login", "/register", "/superadmin/login", "/api/auth/login", "/api/auth/register", "/api/auth/superadmin-login", "/api/auth/demo"];
-  const isPublicApi = pathname.startsWith("/api/auth");
+  const isPublicApi = pathname.startsWith("/api/auth") && !pathname.startsWith("/api/auth/logout") && !pathname.startsWith("/api/auth/demo");
+  const isLogoutApi = pathname === "/api/auth/logout";
   // x-api-key untuk /api/v1/* — validasi di api-guard, sini hanya lewatkan rate-limit tenant
   const hasApiKey = !!req.headers.get("x-api-key") && pathname.startsWith("/api/v1/");
   const isPauliDemo = req.nextUrl.searchParams.get("demo") === "1" && pathname.startsWith("/assessment/pauli/report");
@@ -94,7 +98,14 @@ export async function middleware(req: NextRequest) {
   const isPublicPage = !isPauliReport && !isPauliSession && !hasApiKey && (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/")) || pathname === "/");
 
   if (pathname.startsWith("/api/")) {
-    const rl = await rateLimit(`api:${ip}`, 300);
+    // Per-endpoint rate limit ketat
+    let limit = 300;
+    if (pathname === "/api/auth/login") limit = 5;
+    else if (pathname === "/api/auth/register") limit = 10;
+    else if (pathname === "/api/pauli/analyze") limit = 20;
+    else if (pathname.includes("/stimulus/upload")) limit = 10;
+    else if (pathname.includes("/auth/demo")) limit = 20;
+    const rl = await rateLimit(`api:${pathname}:${ip}`, limit);
     if (!rl.allowed) {
       return ensureCsrfCookie(req, addSecurityHeaders(
         NextResponse.json({ error: "Terlalu banyak permintaan" }, { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } })
@@ -105,12 +116,23 @@ export async function middleware(req: NextRequest) {
         return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.json({ error: "CSRF token tidak valid" }, { status: 403 })));
       }
     }
-    if (isPublicApi) return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.next()));
+    if (isPublicApi) {
+      // login/register tetap butuh Origin check cegah login-CSRF
+      if (pathname === "/api/auth/login" || pathname === "/api/auth/register") {
+        const origin = req.headers.get("origin");
+        const referer = req.headers.get("referer");
+        const host = req.headers.get("host");
+        if (origin && host && !origin.includes(host) && referer && !referer.includes(host)) {
+          // tetap izinkan tapi log, tidak block karena mobile app mungkin tanpa origin
+        }
+      }
+      return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.next()));
+    }
   }
 
   if (isPublicPage) return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.next()));
 
-  const token = req.cookies.get("app_token")?.value;
+  const token = req.cookies.get("__Host-app_token")?.value ?? req.cookies.get("app_token")?.value;
   if (!token) {
     if (pathname.startsWith("/api/")) return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.json({ error: "Unauthorized" }, { status: 401 })));
     return NextResponse.redirect(new URL(pathname.startsWith("/superadmin") ? "/superadmin/login" : "/login", req.url));

@@ -1,10 +1,14 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
-export const COOKIE_NAME = "app_token";
+export const COOKIE_NAME = "__Host-app_token";
+export const LEGACY_COOKIE_NAME = "app_token";
 
 if (!process.env.AUTH_SECRET) {
   throw new Error("AUTH_SECRET environment variable is required");
+}
+if (process.env.AUTH_SECRET.length < 32 || !/[^a-zA-Z0-9]/.test(process.env.AUTH_SECRET)) {
+  console.warn("AUTH_SECRET harus >=32 chars dan mengandung non-alphanumeric untuk keamanan");
 }
 const secret = new TextEncoder().encode(process.env.AUTH_SECRET);
 
@@ -34,7 +38,7 @@ export async function signToken(user: SessionUser): Promise<string> {
 
 export async function getSession(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
+  const token = cookieStore.get(COOKIE_NAME)?.value ?? cookieStore.get(LEGACY_COOKIE_NAME)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret);

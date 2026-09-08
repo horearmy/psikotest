@@ -325,6 +325,90 @@ function EditDialog({ q, sections, assessmentId, versionId, onClose, onSaved }: 
   );
 }
 
+function SectionInstructionsEditor({ assessmentId, versionId, sections, isDraft }: { assessmentId: string; versionId: string; sections: { id: string; name: string; sequence: number; instructions?: string | null; examples?: unknown; description?: string | null; timeLimitSeconds?: number | null }[]; isDraft: boolean }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [forms, setForms] = useState<Record<string, { instructions: string; examples: string; timeLimitSeconds: string }>>({});
+  const [saving, setSaving] = useState<string | null>(null);
+  const [msg, setMsg] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const init: Record<string, { instructions: string; examples: string; timeLimitSeconds: string }> = {};
+    for (const s of sections) {
+      init[s.id] = {
+        instructions: (s.instructions as string) ?? "",
+        examples: s.examples ? JSON.stringify(s.examples, null, 2) : "",
+        timeLimitSeconds: s.timeLimitSeconds ? String(s.timeLimitSeconds) : "",
+      };
+    }
+    setForms(init);
+  }, [sections]);
+  async function save(sectionId: string) {
+    const f = forms[sectionId];
+    if (!f) return;
+    setSaving(sectionId);
+    setMsg((m) => ({ ...m, [sectionId]: "" }));
+    let parsedExamples: unknown = undefined;
+    if (f.examples.trim()) {
+      try {
+        parsedExamples = JSON.parse(f.examples);
+      } catch {
+        setMsg((m) => ({ ...m, [sectionId]: "Examples harus JSON valid" }));
+        setSaving(null);
+        return;
+      }
+    }
+    try {
+      const res = await fetch(`/api/v1/superadmin/assessments/${assessmentId}/versions/${versionId}/sections/${sectionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+        body: JSON.stringify({
+          instructions: f.instructions || null,
+          examples: parsedExamples ?? null,
+          timeLimitSeconds: f.timeLimitSeconds ? Number(f.timeLimitSeconds) : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) setMsg((m) => ({ ...m, [sectionId]: data.error || "Gagal simpan" }));
+      else {
+        setMsg((m) => ({ ...m, [sectionId]: "Tersimpan & auto-sync ke Published ✓" }));
+        setEditing(null);
+        setTimeout(() => window.location.reload(), 600);
+      }
+    } catch (e) {
+      setMsg((m) => ({ ...m, [sectionId]: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setSaving(null);
+    }
+  }
+  return (
+    <Card className="border-violet-200">
+      <CardHeader><CardTitle className="text-base">Petunjuk per Seksi — Instructions & Examples (auto-sync ke Published)</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <div className="rounded-xl bg-violet-50 p-3 text-xs leading-relaxed text-violet-700">Isi <b>instructions</b> (petunjuk pengerjaan seksi) & <b>examples</b> (JSON contoh soal) per seksi. Disimpan di <code>AssessmentSection.instructions/examples</code> dan auto-sync ke Published agar peserta langsung lihat — tampil di session sebagai modal & inline petunjuk, dengan per-section timer.</div>
+        {sections.map((s) => (
+          <div key={s.id} className="rounded-xl border p-3">
+            <div className="flex items-center justify-between">
+              <div className="text-sm font-medium">{s.sequence}. {s.name} {s.timeLimitSeconds ? <span className="text-xs text-slate-400">• {s.timeLimitSeconds}s</span> : <span className="text-xs text-amber-600">• timer belum set</span>}</div>
+              <Button size="sm" variant={editing === s.id ? "default" : "outline"} onClick={() => setEditing(editing === s.id ? null : s.id)} disabled={!isDraft}>{editing === s.id ? "Tutup" : "Edit Petunjuk"}</Button>
+            </div>
+            {s.instructions && editing !== s.id && <div className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-xs leading-relaxed">{s.instructions}</div>}
+            {(s.examples as unknown) != null && editing !== s.id && <div className="mt-1 rounded-lg bg-white p-2 text-[11px]"><pre className="whitespace-pre-wrap">{typeof s.examples === "string" ? (s.examples as string) : JSON.stringify(s.examples as unknown as object, null, 2)}</pre></div>}
+            {editing === s.id && (
+              <div className="mt-3 space-y-2">
+                <label className="text-xs font-medium">Timer seksi (detik)<Input value={forms[s.id]?.timeLimitSeconds ?? ""} onChange={(e) => setForms((f) => ({ ...f, [s.id]: { ...f[s.id], timeLimitSeconds: e.target.value } }))} type="number" placeholder="360" /></label>
+                <label className="text-xs font-medium">Instructions (petunjuk seksi)<textarea value={forms[s.id]?.instructions ?? ""} onChange={(e) => setForms((f) => ({ ...f, [s.id]: { ...f[s.id], instructions: e.target.value } }))} rows={4} className="w-full rounded-xl border px-3 py-2 text-sm" placeholder="Tulis petunjuk lengkap seksi ini — akan tampil sebelum seksi dimulai" /></label>
+                <label className="text-xs font-medium">Examples (JSON)<textarea value={forms[s.id]?.examples ?? ""} onChange={(e) => setForms((f) => ({ ...f, [s.id]: { ...f[s.id], examples: e.target.value } }))} rows={4} className="w-full rounded-xl border px-3 py-2 font-mono text-xs" placeholder='{"contoh": ["...", "..."]}' /></label>
+                {msg[s.id] && <div className="text-xs text-slate-600">{msg[s.id]}</div>}
+                <div className="flex gap-2"><Button size="sm" onClick={() => save(s.id)} disabled={saving === s.id}>{saving === s.id ? "Menyimpan..." : "Simpan"}</Button><Button size="sm" variant="outline" onClick={() => setEditing(null)}>Batal</Button></div>
+              </div>
+            )}
+          </div>
+        ))}
+        {!isDraft && <div className="text-xs text-amber-700">Hanya DRAFT yang bisa edit petunjuk — Published auto-sync, tidak edit langsung.</div>}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function QuestionManager({
   assessmentId,
   versionId,
@@ -336,7 +420,7 @@ export function QuestionManager({
   assessmentId: string;
   versionId: string;
   versionStatus: string;
-  sections: { id: string; name: string; sequence: number; timeLimitSeconds?: number | null }[];
+  sections: { id: string; name: string; sequence: number; timeLimitSeconds?: number | null; instructions?: string | null; examples?: unknown; description?: string | null }[];
   questions: Array<{ id: string; prompt: string; sequence: number; responseType: string; section: { id: string; name: string } }>;
   isIST?: boolean;
 }) {
@@ -595,6 +679,8 @@ export function QuestionManager({
           </form>
         </CardContent>
       </Card>
+
+      <SectionInstructionsEditor assessmentId={assessmentId} versionId={versionId} sections={sections as unknown as { id: string; name: string; sequence: number; instructions?: string | null; examples?: unknown; description?: string | null; timeLimitSeconds?: number | null }[]} isDraft={isDraft} />
 
       <Card>
         <CardHeader><CardTitle>Soal — {questions.length} soal di versi DRAFT ({versionStatus})</CardTitle></CardHeader>

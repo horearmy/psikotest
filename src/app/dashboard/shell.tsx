@@ -14,7 +14,7 @@ export function DashboardShell({ name, role, username, children }: { name: strin
           <button onClick={() => setOpen(true)} className="rounded-xl border bg-white p-2">
             <Menu className="h-4 w-4" />
           </button>
-          <span className="text-sm font-semibold">Dashboard</span>
+          <span className="text-sm font-semibold">Dasbor</span>
         </div>
         <main className="p-4 sm:p-6">{children}</main>
       </div>

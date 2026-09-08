@@ -16,7 +16,7 @@ export function SiteFooter() {
             <p className="mt-2 text-sm leading-relaxed text-slate-500">Platform asesmen psikologi terpercaya — Psychometric Integrity &gt; Visual Polish &gt; Feature Quantity. Engine terpisah dari konten.</p>
           </div>
           <div>
-            <div className="text-sm font-medium">Assessment</div>
+            <div className="text-sm font-medium">Asesmen</div>
             <ul className="mt-3 space-y-2 text-sm text-slate-500">
               <li><Link href="/assessment" className="hover:text-slate-900">Katalog</Link></li>
               <li><Link href="/assessment/category/intelligence" className="hover:text-slate-900">Intelligence</Link></li>
@@ -26,9 +26,9 @@ export function SiteFooter() {
           <div>
             <div className="text-sm font-medium">Platform</div>
             <ul className="mt-3 space-y-2 text-sm text-slate-500">
-              <li><Link href="/professional" className="hover:text-slate-900">Professional</Link></li>
-              <li><Link href="/organization" className="hover:text-slate-900">Organization</Link></li>
-              <li><Link href="/pricing" className="hover:text-slate-900">Pricing</Link></li>
+              <li><Link href="/professional" className="hover:text-slate-900">Profesional</Link></li>
+              <li><Link href="/organization" className="hover:text-slate-900">Organisasi</Link></li>
+              <li><Link href="/pricing" className="hover:text-slate-900">Harga</Link></li>
             </ul>
           </div>
           <div>

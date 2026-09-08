@@ -27,7 +27,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-slate-500"><tr><th className="py-2">Waktu</th><th>Tenant</th><th>Peserta</th><th>Assessment</th><th>Score</th><th>Klasifikasi</th><th>Aksi</th></tr></thead>
+              <thead className="text-left text-xs text-slate-500"><tr><th className="py-2">Waktu</th><th>Tenant</th><th>Peserta</th><th>Asesmen</th><th>Score</th><th>Klasifikasi</th><th>Aksi</th></tr></thead>
               <tbody>
                 {results.map((r) => (
                   <tr key={r.id} className="border-t">

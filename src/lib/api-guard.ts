@@ -21,9 +21,9 @@ export function requireAuth(...roles: string[]) {
         if (!key || (key.expiresAt && key.expiresAt < new Date())) {
           return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
         }
-        // scopes check (simplified: require at least one of roles if provided)
-        if (roles.length > 0 && !key.scopes.some((s) => roles.includes(s) || roles.includes("ADMIN"))) {
-          // allow ADMIN scope to pass
+        // scopes check — require at least one of roles, ADMIN scope bypasses
+        if (roles.length > 0 && !key.scopes.some((s) => roles.includes(s) || s === "ADMIN")) {
+          return NextResponse.json({ error: "Forbidden scope" }, { status: 403 });
         }
         await prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
         const params = ctx?.params ? await ctx.params : undefined;

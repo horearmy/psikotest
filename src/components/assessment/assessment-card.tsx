@@ -13,6 +13,7 @@ export type AssessmentCardProps = {
   itemCount?: number;
   audience?: string;
   availability?: string;
+  imageUrl?: string;
 };
 
 const accent: Record<string, string> = {
@@ -21,10 +22,11 @@ const accent: Record<string, string> = {
   Personality: "from-violet-500 to-fuchsia-500",
 };
 
-export function AssessmentCard({ slug, category, name, purpose, duration, itemCount, audience, availability }: AssessmentCardProps) {
+export function AssessmentCard({ slug, category, name, purpose, duration, itemCount, audience, availability, imageUrl }: AssessmentCardProps) {
   return (
     <Card className="group flex h-full flex-col overflow-hidden rounded-3xl border-violet-100 transition hover:-translate-y-0.5 hover:shadow-lg hover:border-violet-200">
       <div className={`h-1.5 w-full bg-gradient-to-r ${accent[category] ?? "from-violet-600 to-blue-600"}`} />
+      {imageUrl && <div className="h-32 w-full overflow-hidden bg-slate-50"><img src={imageUrl} alt={name} className="h-full w-full object-cover" /></div>}
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-2">
           <Badge variant="secondary" className="rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 px-2.5 py-1 text-[11px] tracking-widest text-white">{category}</Badge>
@@ -41,7 +43,7 @@ export function AssessmentCard({ slug, category, name, purpose, duration, itemCo
         </div>
         {availability && <div className="text-[11px] leading-relaxed text-violet-500">{availability}</div>}
         <Button asChild variant="outline" className="w-full rounded-full border-violet-200 group-hover:bg-gradient-to-r group-hover:from-violet-600 group-hover:to-indigo-600 group-hover:text-white group-hover:border-transparent">
-          <Link href={`/assessment/${slug}`}>View Assessment</Link>
+          <Link href={`/assessment/${slug}`}>Lihat Asesmen</Link>
         </Button>
       </CardContent>
     </Card>

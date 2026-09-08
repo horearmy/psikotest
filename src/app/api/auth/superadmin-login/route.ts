@@ -18,13 +18,16 @@ export async function POST(req: NextRequest) {
 
   if (step === 1) {
     const { secretKey } = body;
-    if (!secretKey || String(secretKey).length !== superSecret.length) {
-      await new Promise((r) => setTimeout(r, 500));
-      return NextResponse.json({ error: "Secret key salah" }, { status: 401 });
-    }
-    let ok = 0;
-    for (let i = 0; i < superSecret.length; i++) ok |= superSecret.charCodeAt(i) ^ String(secretKey).charCodeAt(i);
-    if (ok !== 0) {
+    const { timingSafeEqual } = await import("crypto");
+    const a = Buffer.from(String(secretKey));
+    const b = Buffer.from(superSecret);
+    const lenOk = a.length === b.length;
+    // constant-time compare even if length differs (pad)
+    const maxLen = Math.max(a.length, b.length);
+    const aPadded = Buffer.alloc(maxLen, 0); a.copy(aPadded);
+    const bPadded = Buffer.alloc(maxLen, 0); b.copy(bPadded);
+    const equal = lenOk && timingSafeEqual(aPadded, bPadded);
+    if (!equal) {
       await new Promise((r) => setTimeout(r, 500));
       return NextResponse.json({ error: "Secret key salah" }, { status: 401 });
     }
@@ -56,7 +59,8 @@ export async function POST(req: NextRequest) {
 
     const token = await signToken({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: null });
     const res = NextResponse.json({ success: true });
-    res.cookies.set("app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
+    res.cookies.set("__Host-app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 60 * 60 * 12 });
+    res.cookies.set("app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 60 * 60 * 12 });
     res.cookies.set("csrf_token", crypto.randomUUID().replaceAll("-", ""), { httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" });
     return res;
   }
@@ -76,7 +80,8 @@ export async function POST(req: NextRequest) {
       if (delta === null) return NextResponse.json({ error: "Kode MFA salah" }, { status: 401 });
       const token = await signToken({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: null });
       const res = NextResponse.json({ success: true });
-      res.cookies.set("app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
+      res.cookies.set("__Host-app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 60 * 60 * 12 });
+      res.cookies.set("app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 60 * 60 * 12 });
       res.cookies.set("csrf_token", crypto.randomUUID().replaceAll("-", ""), { httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" });
       return res;
     } catch {

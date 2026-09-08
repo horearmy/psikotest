@@ -3,11 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/api-guard";
 import { getRecommendations, explainResult } from "@/features/recommendation/engine";
 
-export const GET = requireAuth()(async (req) => {
+export const GET = requireAuth()(async (req, session) => {
   const resultId = new URL(req.url).searchParams.get("resultId");
   if (!resultId) return NextResponse.json({ error: "resultId wajib" }, { status: 400 });
-  const result = await prisma.result.findUnique({ where: { id: resultId }, include: { dimensions: { include: { dimension: true } } } });
+  const result = await prisma.result.findUnique({ where: { id: resultId }, include: { dimensions: { include: { dimension: true } }, session: true } });
   if (!result) return NextResponse.json({ error: "Result tidak ditemukan" }, { status: 404 });
+  const isOwner = result.userId === session.id;
+  const isTenantAdmin = ["ADMIN", "MANAGER", "SUPER_ADMIN"].includes(session.role) && result.session?.tenantId === session.tenantId;
+  if (!isOwner && !isTenantAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const recs = result.dimensions.map((d) => ({
     dimension: d.dimension.code,

@@ -33,7 +33,9 @@ export async function POST(req: NextRequest) {
   await prisma.loginAttempt.create({ data: { username, ip, success: true } });
   const token = await signToken({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: user.tenantId });
   const res = NextResponse.json({ success: true });
-  res.cookies.set("app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
+  res.cookies.set("__Host-app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 60 * 60 * 12 });
+  // keep legacy app_token for compat during rollout
+  res.cookies.set("app_token", token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 60 * 60 * 12 });
   const csrf = crypto.randomUUID().replaceAll("-", "");
   res.cookies.set("csrf_token", csrf, { httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" });
   return res;

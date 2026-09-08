@@ -80,6 +80,18 @@ export default function LoginPage() {
               <div className="text-xs text-violet-200/70">Isolation • Scalable</div>
             </div>
           </div>
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-white p-2">
+              <img src="/images/pauli.png" alt="Pauli Kraepelin" className="h-[110px] w-full object-contain" loading="lazy" />
+              <div className="mt-1 text-center text-[11px] font-semibold text-violet-900">Pauli — Kraepelin</div>
+              <div className="text-center text-[10px] text-slate-500">60′ • 20 interval</div>
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-white p-2">
+              <img src="/images/ist-intelligenz.png" alt="IST Intelligenz Struktur Test" className="h-[110px] w-full object-contain" loading="lazy" />
+              <div className="mt-1 text-center text-[11px] font-semibold text-indigo-900">IST — Intelligenz</div>
+              <div className="text-center text-[10px] text-slate-500">71′ • 9 subtes • 5 opsi</div>
+            </div>
+          </div>
         </div>
         <div className="flex items-center justify-between text-xs text-violet-200/60">
           <span>© {new Date().getFullYear()} Psikotest Enterprise</span>
