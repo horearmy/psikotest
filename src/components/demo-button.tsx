@@ -18,14 +18,13 @@ export function DemoButton({ variant = "default", size = "lg", className = "" }:
       router.push("/dashboard");
       router.refresh();
     } catch {
-      // fallback to login page
       router.push("/login");
     } finally {
       setLoading(false);
     }
   }
   return (
-    <Button onClick={go} variant={variant as never} size={size as never} className={className} disabled={loading}>
+    <Button onClick={() => void go()} variant={variant as never} size={size as never} className={className} disabled={loading} type="button">
       {loading ? "Memuat..." : "Coba Demo Tanpa Login"}
     </Button>
   );

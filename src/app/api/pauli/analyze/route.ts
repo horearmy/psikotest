@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest} from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { analyzePauli, intervalsFromPerformances } from "@/lib/assessment/pauli/engine";
@@ -137,6 +138,12 @@ export async function POST(req: NextRequest) {
 
       const session = await getSession().catch(() => null);
       if (session) {
+        const consent = await prisma.consent.findFirst({
+          where: { userId: session.id, consentType: "PAULI_ANALYSIS", acceptedAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } },
+        });
+        if (!consent) {
+          return NextResponse.json({ error: "Consent belum diterima untuk analisis Pauli" }, { status: 403 });
+        }
         await prisma.auditLog.create({
           data: {
             userId: session.id,
@@ -146,7 +153,6 @@ export async function POST(req: NextRequest) {
             tenantId: session.tenantId,
           },
         });
-        // Persist untuk "membaca data test sebelumnya" — dashboard & laporan bisa fetch latest Result
         try {
           const pauliAssess = await prisma.assessment.findFirst({ where: { code: "PAULI" } });
           if (pauliAssess?.currentVersionId) {
@@ -158,6 +164,8 @@ export async function POST(req: NextRequest) {
                 status: "SCORED",
                 progress: 100,
                 completedAt: new Date(),
+                consentAcceptedAt: new Date(),
+                consentVersion: "1.0",
                 metadata: { periods, wrongPerInterval, correctedPerInterval, pageCount, source: "pauli-analyze" },
               },
             });

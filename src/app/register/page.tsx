@@ -69,12 +69,12 @@ export default function RegisterPage() {
         </div>
         <div className="relative max-w-lg">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs backdrop-blur">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" /> Onboarding in &lt; 60 seconds
+            <span className="h-2 w-2 rounded-full bg-emerald-400" /> Onboarding &lt; 60 detik
           </div>
           <h1 className="mt-6 text-4xl font-bold leading-[1.05] tracking-tight">
-            Create your
+            Buat
             <br />
-            <span className="text-violet-200">enterprise workspace.</span>
+            <span className="text-violet-200">ruang kerja perusahaan.</span>
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-violet-100/80">Daftar gratis, langsung akses katalog asesmen, undang tim, dan kelola tenant dengan isolasi penuh.</p>
           <div className="mt-8 space-y-3">
@@ -121,7 +121,7 @@ export default function RegisterPage() {
                 <h2 className="text-2xl font-bold tracking-tight">Buat Workspace Baru</h2>
                 <p className="mt-1 text-sm text-slate-500">Gratis, butuh &lt; 1 menit • auto-join tenant demo</p>
               </div>
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={(e) => { void handleSubmit(e); }} className="space-y-4">
                 {error && <div className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-600">{error}</div>}
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">Nama Lengkap</label>
@@ -169,13 +169,5 @@ export default function RegisterPage() {
         </div>
       </div>
     </div>
-  );
-}
-
-function ArrowRight({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M5 12h14M12 5l7 7-7 7" />
-    </svg>
   );
 }

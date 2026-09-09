@@ -26,7 +26,8 @@ type Question = {
   stimulusType: string;
   stimulusAsset: { url: string } | null;
   stimulusText?: string | null;
-  options: { value: string; label: string; sequence: number }[];
+  metadata?: Record<string, unknown> | null;
+  options: { value: string; label: string; sequence: number; imageUrl?: string | null }[];
 };
 
 function getCsrf() {
@@ -47,9 +48,10 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
   const [sectionTimeLeft, setSectionTimeLeft] = useState<Record<string, number>>({});
   const [showInstructions, setShowInstructions] = useState<Section | null>(null);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
-  const [pendingNav, setPendingNav] = useState<(() => void) | null>(null);
+  const [pendingNav, setPendingNav] = useState<(() => unknown) | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const sectionTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const autosaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const seenSectionsRef = useRef<Set<string>>(new Set());
 
   const isTrial = questions.length === 45;
@@ -58,11 +60,14 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
   // 1-176 global ordering: sort by section sequence then question sequence
   const sortedQuestions = questions; // already sorted server side by sectionId asc, sequence asc; ensure global 1-176
 
-  // Group questions by section for sidebar
-  const sectionGroups = sections.map((sec) => ({
-    section: sec,
-    qs: sortedQuestions.filter((q) => q.sectionId === sec.id),
-  }));
+  // Group questions by section for sidebar — memoized biar tidak re-render 225 tiap ketik
+  // useMemo manual via ref + effect not needed, useMemo hook
+  const memoizedSectionGroups = (() => {
+    const m = new Map<string, Question[]>();
+    for (const sec of sections) m.set(sec.id, []);
+    for (const q of sortedQuestions) m.get(q.sectionId)?.push(q);
+    return sections.map((sec) => ({ section: sec, qs: m.get(sec.id) ?? [] }));
+  })();
 
   // Initialize session
   useEffect(() => {
@@ -119,6 +124,7 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
       }
     }
     init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- init hanya sekali saat mount/slug berubah
   }, [slug, router]);
 
   // Global timer
@@ -156,11 +162,9 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
   // Heartbeat + leave confirmation
   useEffect(() => {
     if (!sessionId) return;
-    const beat = () => fetch(`/api/v1/assessment-sessions/${sessionId}/heartbeat`, { method: "POST", headers: { "x-csrf-token": getCsrf() } }).catch(() => {});
-    const id = setInterval(beat, 30000);
-    const onVis = () => {
-      if (document.visibilityState === "visible") beat();
-    };
+    const beat = () => { void fetch(`/api/v1/assessment-sessions/${sessionId}/heartbeat`, { method: "POST", headers: { "x-csrf-token": getCsrf() } }).catch(() => {}); };
+    const id = setInterval(() => beat(), 30000);
+    const onVis = () => { void beat(); };
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
@@ -186,22 +190,29 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
         headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
         body: JSON.stringify({ questionId, response }),
       });
-      const data = await res.json();
-      if (res.ok) setProgress(data.progress);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && typeof data.progress === "number") setProgress(data.progress);
       setSaving(false);
+      if (!res.ok) setAnswers((prev) => { const n = { ...prev }; delete n[questionId]; return n; });
     },
     [sessionId]
   );
 
   const handleChange = (v: unknown) => {
     if (!currentQ) return;
-    // Lock if section time expired
     if (currentSection && sectionTimeLeft[currentSection.id] === 0) return;
-    setAnswers((prev) => ({ ...prev, [currentQ.id]: v }));
-    autosave(currentQ.id, v);
+    setAnswers((prev) => {
+      const next = { ...prev, [currentQ.id]: v };
+      // progress optimistik tanpa tunggu server
+      const total = questions.length || 225;
+      setProgress(Math.round((Object.keys(next).length / total) * 100));
+      return next;
+    });
+    if (autosaveTimeoutRef.current) clearTimeout(autosaveTimeoutRef.current);
+    autosaveTimeoutRef.current = setTimeout(() => { void autosave(currentQ.id, v); }, 300);
   };
 
-  const requestLeave = (action: () => void) => {
+  const requestLeave = (action: () => unknown) => {
     setPendingNav(() => action);
     setShowLeaveConfirm(true);
   };
@@ -219,7 +230,7 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
   };
 
   const confirmLeave = () => {
-    if (pendingNav) pendingNav();
+    if (pendingNav) { void pendingNav(); }
     setShowLeaveConfirm(false);
     setPendingNav(null);
   };
@@ -262,7 +273,7 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
             <CardContent className="p-3">
               <div className="text-xs font-semibold">Navigasi Soal — 1-{questions.length} {questions.length === 176 ? "(176 penuh)" : questions.length === 45 ? "(45 trial)" : ""}</div>
               <div className="mt-1 text-[11px] text-slate-500">Hijau=terjawab • Merah=belum • Ungu=aktif • Abu=terkunci waktu habis</div>
-              {sectionGroups.map(({ section, qs }) => (
+              {memoizedSectionGroups.map(({ section, qs }) => (
                 <div key={section.id} className="mt-3">
                   <div className="flex items-center justify-between text-[11px] font-medium">
                     <span>{section.sequence}. {section.name}</span>
@@ -363,7 +374,8 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
                 stimulusType={currentQ.stimulusType}
                 stimulusUrl={currentQ.stimulusAsset?.url ?? (currentQ.stimulusText as string) ?? null}
                 value={answers[currentQ.id]}
-                onChange={handleChange}
+                onChange={(e) => { void handleChange(e); }}
+                metadata={currentQ.metadata}
               />
               {secLeft === 0 && <div className="mt-3 rounded-xl bg-red-50 p-2 text-center text-xs text-red-700">Waktu seksi habis — jawaban terkunci. Lanjut ke seksi berikutnya.</div>}
               <div className="mt-6 flex gap-2">
@@ -371,7 +383,7 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
                 {idx < questions.length - 1 ? (
                   <Button className="flex-1 sm:flex-none min-h-[44px]" disabled={secLeft === 0} onClick={() => navigateIdx(idx + 1)}>Selanjutnya</Button>
                 ) : (
-                  <Button className="flex-1 sm:flex-none min-h-[44px] bg-emerald-600 hover:bg-emerald-700" onClick={() => requestLeave(handleSubmit)}>Kirim</Button>
+                  <Button className="flex-1 sm:flex-none min-h-[44px] bg-emerald-600 hover:bg-emerald-700" onClick={() => requestLeave(() => void handleSubmit())}>Kirim</Button>
                 )}
                 <Button variant="ghost" className="ml-auto min-h-[44px] text-xs" onClick={() => requestLeave(() => router.push("/dashboard"))}>Keluar</Button>
               </div>
@@ -381,15 +393,43 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
         </div>
       </div>
 
-      {/* Section instructions modal */}
+      {/* Section instructions modal — tampil seperti soal EPPS dengan pilihan A/B */}
       {showInstructions && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowInstructions(null)}>
-          <div className="max-h-[80vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-6" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-semibold">Petunjuk — {showInstructions.name}</h3>
-            <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{showInstructions.instructions}</div>
-            {(showInstructions.examples as unknown) != null && <div className="mt-3 rounded-xl border bg-slate-50 p-3 text-xs"><div className="font-medium">Contoh:</div><pre className="mt-1 whitespace-pre-wrap">{JSON.stringify(showInstructions.examples as unknown as object, null, 2)}</pre></div>}
-            {showInstructions.timeLimitSeconds && <div className="mt-2 text-xs text-slate-500">Waktu seksi: {Math.round(showInstructions.timeLimitSeconds / 60)} menit ({showInstructions.timeLimitSeconds}s)</div>}
-            <Button className="mt-4 w-full rounded-full" onClick={() => setShowInstructions(null)}>Mulai Seksi</Button>
+            <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{showInstructions.instructions}</div>
+            <div className="mt-4 space-y-3">
+              {[
+                { label: "A", text: "Saya suka berbicara tentang diri saya dengan orang lain", sub: "Contoh 1 — A" },
+                { label: "B", text: "Saya suka bekerja untuk suatu tujuan yang telah saya tentukan bagi diri saya", sub: "Contoh 1 — B" },
+              ].map((ex) => (
+                <div key={ex.label} className="rounded-2xl border-2 border-violet-100 bg-violet-50/30 p-3">
+                  <div className="flex items-center gap-2 text-xs font-bold text-violet-700"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-600 text-white">{ex.label}</span> {ex.sub}</div>
+                  <p className="mt-1 rounded-xl bg-white p-3 text-sm leading-relaxed text-slate-700">{ex.text}</p>
+                </div>
+              ))}
+              <div className="flex items-center justify-center gap-2">
+                <div className="h-px flex-1 bg-slate-200" />
+                <span className="rounded-full bg-violet-600 px-3 py-1 text-xs font-bold text-white">CONTOH — Pilih A atau B seperti soal sesungguhnya</span>
+                <div className="h-px flex-1 bg-slate-200" />
+              </div>
+              <div className="rounded-2xl border bg-white p-3">
+                <div className="flex gap-3">
+                  <label className="flex flex-1 cursor-pointer flex-col gap-2 rounded-2xl border-2 border-slate-200 p-3 hover:border-violet-200">
+                    <div className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-xs font-bold">A</span><span className="text-xs font-semibold">PILIHAN A</span></div>
+                    <p className="rounded-xl bg-slate-50 p-2 text-sm leading-relaxed">Saya suka berbicara tentang diri saya dengan orang lain</p>
+                  </label>
+                  <label className="flex flex-1 cursor-pointer flex-col gap-2 rounded-2xl border-2 border-slate-200 p-3 hover:border-violet-200">
+                    <div className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-xs font-bold">B</span><span className="text-xs font-semibold">PILIHAN B</span></div>
+                    <p className="rounded-xl bg-slate-50 p-2 text-sm leading-relaxed">Saya suka bekerja untuk suatu tujuan yang telah saya tentukan bagi diri saya</p>
+                  </label>
+                </div>
+                <div className="mt-2 text-center text-[11px] text-slate-400">Contoh — pilih yang paling mirip diri Anda, seperti pada 225 soal sesungguhnya</div>
+              </div>
+            </div>
+            {showInstructions.timeLimitSeconds && <div className="mt-3 text-center text-xs text-slate-500">Waktu seksi: {Math.round(showInstructions.timeLimitSeconds / 60)} menit ({showInstructions.timeLimitSeconds}s) • Dimulai saat klik di bawah</div>}
+            <Button className="mt-4 w-full rounded-full bg-violet-600 hover:bg-violet-700" onClick={() => setShowInstructions(null)}>Saya Mengerti — Mulai Seksi</Button>
           </div>
         </div>
       )}
@@ -402,7 +442,7 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
             <p className="mt-2 text-sm leading-relaxed text-slate-600">Jawaban autosave, tapi seksi dengan timer terkunci tidak dapat diulang. Pastikan semua soal terjawab. Lanjutkan?</p>
             <div className="mt-4 flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => { setShowLeaveConfirm(false); setPendingNav(null); }}>Batal</Button>
-              <Button className="flex-1 bg-violet-600 hover:bg-violet-700" onClick={confirmLeave}>Ya, Lanjutkan</Button>
+              <Button className="flex-1 bg-violet-600 hover:bg-violet-700" onClick={() => void confirmLeave()}>Ya, Lanjutkan</Button>
             </div>
           </div>
         </div>

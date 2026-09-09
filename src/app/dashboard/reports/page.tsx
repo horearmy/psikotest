@@ -12,7 +12,7 @@ export default async function ReportsPage() {
   const isDemo = session.username === "demo";
   if (isDemo) {
     return (
-      <div className="mx-auto w-full max-w-5xl space-y-6">
+      <div className="w-full space-y-6">
         <div>
           <h1 className="text-2xl font-bold">Laporan</h1>
           <p className="text-sm text-slate-500">Mode Preview — akun demo</p>
@@ -46,15 +46,17 @@ export default async function ReportsPage() {
   const byAssessment = new Map<string, typeof results>();
   for (const r of results) {
     const key = r.assessmentVersion.assessment.code;
-    if (!byAssessment.has(key)) byAssessment.set(key, []);
-    byAssessment.get(key)!.push(r);
+    const list = byAssessment.get(key);
+    if (list) list.push(r);
+    else byAssessment.set(key, [r]);
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Laporan</h1>
-        <p className="text-sm text-slate-500">Semua tes yang sudah dijalankan — {results.length} laporan · {byAssessment.size} jenis asesmen</p>
+    <div className="w-full space-y-6">
+      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white">
+        <div className="absolute -right-10 -top-10 h-[200px] w-[200px] rounded-full bg-white/10 blur-3xl" />
+        <h1 className="text-2xl font-bold">Laporan — Enterprise</h1>
+        <p className="text-sm text-violet-200">Semua tes yang sudah dijalankan — {results.length} laporan • {byAssessment.size} jenis asesmen • Export & verifikasi</p>
       </div>
 
       {results.length === 0 ? (

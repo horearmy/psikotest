@@ -93,7 +93,7 @@ export default function PauliAnalyzePage() {
 
       {error && <div className="rounded-xl bg-red-50 p-3 text-sm text-red-600">{error}</div>}
 
-      <Button onClick={handleAnalyze} disabled={loading} className="w-full rounded-full">{loading ? "Menganalisis..." : "Analisis Grafik"}</Button>
+      <Button onClick={() => void handleAnalyze()} disabled={loading} className="w-full rounded-full">{loading ? "Menganalisis..." : "Analisis Grafik"}</Button>
 
       {result && (
         <Card>

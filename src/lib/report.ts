@@ -22,8 +22,8 @@ export async function generateReportPdf(data: {
     y -= (opts.size ?? 10) + 6;
   };
 
-  draw("PSIKOTEST — Psychological Assessment Report", { size: 16, f: bold, color: rgb(0.42, 0.15, 0.85) });
-  draw(`Report ID: ${data.reportId} • Verifikasi di /reports/${data.reportId}`, { size: 7, color: rgb(0.4, 0.4, 0.4) });
+  draw("PSIKOTEST - Psychological Assessment Report", { size: 16, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw(`Report ID: ${data.reportId} - Verifikasi di /reports/${data.reportId}`, { size: 7, color: rgb(0.4, 0.4, 0.4) });
   draw(`Generated: ${data.generatedAt}`, { size: 7, color: rgb(0.4, 0.4, 0.4) });
   y -= 8;
   const coverH = 70;
@@ -43,7 +43,7 @@ export async function generateReportPdf(data: {
   y -= 4;
   draw("Dimension Results", { size: 10, f: bold });
   for (const d of data.dimensions) {
-    draw(`${d.code} — ${d.name}: ${d.raw} ${d.category ? `(${d.category})` : ""}`, { size: 9 });
+    draw(`${d.code} - ${d.name}: ${d.raw} ${d.category ? `(${d.category})` : ""}`, { size: 9 });
   }
   y -= 6;
   draw("Methodology Snapshot", { size: 10, f: bold });
@@ -56,7 +56,7 @@ export async function generateReportPdf(data: {
   draw("Gunakan bersama profesional untuk keputusan penting.", { size: 7 });
   y -= 4;
   draw("VERIFICATION", { size: 9, f: bold });
-  draw(`Report ID ${data.reportId} — verifikasi keaslian di platform.`, { size: 7, color: rgb(0.4, 0.4, 0.4) });
+  draw(`Report ID ${data.reportId} - verifikasi keaslian di platform.`, { size: 7, color: rgb(0.4, 0.4, 0.4) });
 
   return await pdf.save();
 }

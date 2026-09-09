@@ -55,14 +55,14 @@ export default function LoginPage() {
         </div>
         <div className="relative max-w-lg">
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs backdrop-blur">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" /> Trusted by 500+ organizations
+            <span className="h-2 w-2 rounded-full bg-emerald-400" /> Dipercaya 500+ organisasi
           </div>
           <h1 className="mt-6 text-4xl font-bold leading-[1.05] tracking-tight">
-            Secure access for
+            Akses aman untuk
             <br />
-            <span className="text-violet-200">high-performing teams.</span>
+            <span className="text-violet-200">tim berkinerja tinggi.</span>
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-violet-100/80">Platform asesmen psikologi enterprise dengan scoring deterministik, audit lengkap, dan tenant isolation. Dibuat untuk profesional & organisasi.</p>
+          <p className="mt-4 text-sm leading-relaxed text-violet-100/80">Platform asesmen psikologi enterprise dengan skoring deterministik, audit lengkap, dan isolasi tenant. Dibuat untuk profesional & organisasi.</p>
           <div className="mt-8 grid grid-cols-3 gap-3">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur">
               <ShieldCheck className="h-5 w-5 text-emerald-300" />
@@ -82,11 +82,13 @@ export default function LoginPage() {
           </div>
           <div className="mt-6 grid grid-cols-2 gap-3">
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-white p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element -- local static asset */}
               <img src="/images/pauli.png" alt="Pauli Kraepelin" className="h-[110px] w-full object-contain" loading="lazy" />
               <div className="mt-1 text-center text-[11px] font-semibold text-violet-900">Pauli — Kraepelin</div>
               <div className="text-center text-[10px] text-slate-500">60′ • 20 interval</div>
             </div>
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-white p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element -- local static asset */}
               <img src="/images/ist-intelligenz.png" alt="IST Intelligenz Struktur Test" className="h-[110px] w-full object-contain" loading="lazy" />
               <div className="mt-1 text-center text-[11px] font-semibold text-indigo-900">IST — Intelligenz</div>
               <div className="text-center text-[10px] text-slate-500">71′ • 9 subtes • 5 opsi</div>
@@ -114,7 +116,7 @@ export default function LoginPage() {
                 <h2 className="mt-3 text-2xl font-bold tracking-tight">Masuk ke Workspace</h2>
                 <p className="mt-1 text-sm text-slate-500">Gunakan akun organisasi atau demo untuk melanjutkan.</p>
               </div>
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={(e) => { void handleSubmit(e); }} className="space-y-4">
                 {error && <div role="alert" aria-live="assertive" className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-600">{error}</div>}
                 <div>
                   <label htmlFor="username" className="mb-1.5 block text-xs font-medium text-slate-700">Username</label>
@@ -152,7 +154,7 @@ export default function LoginPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={async () => {
+                    onClick={() => { void (async () => {
                       setError("");
                       try {
                         const r = await fetch("/api/auth/demo", { method: "POST", headers: { "x-csrf-token": getCsrf() } });
@@ -162,7 +164,7 @@ export default function LoginPage() {
                       } catch {
                         setError("Gagal masuk demo");
                       }
-                    }}
+                    })(); }}
                     className="mt-2 w-full rounded-full border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50"
                   >
                     Coba Demo Tanpa Login — Masuk sebagai Demo

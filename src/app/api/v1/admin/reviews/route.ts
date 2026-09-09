@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest} from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, logAudit } from "@/lib/api-guard";
 
@@ -9,7 +10,7 @@ export const POST = requireAuth("ADMIN", "SUPER_ADMIN")(async (req, session) => 
 
   const review = await prisma.assessmentReview.create({ data: { versionId, reviewerId: session.id, decision, comments: comments ?? null } });
 
-  const statusMap: Record<string, string> = { APPROVED: "APPROVED", REVISION_REQUESTED: "REVISION_REQUESTED", REJECTED: "REVISION_REQUESTED" };
+  const statusMap: Record<string, string> = { APPROVED: "APPROVED", REVISION_REQUESTED: "REVISION_REQUESTED", REJECTED: "REJECTED" };
   await prisma.assessmentVersion.update({ where: { id: versionId }, data: { status: statusMap[decision] as never } });
 
   await logAudit(session, "REVIEW_CREATED", "REVIEW", { newData: review }, req as NextRequest);

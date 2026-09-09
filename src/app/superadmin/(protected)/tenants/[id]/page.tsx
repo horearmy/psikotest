@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { TenantActions } from "./tenant-actions";
+import { Building2, Users, Activity, Award, FileText, Clock, ArrowLeft } from "lucide-react";
 
 export default async function TenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,33 +24,120 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
   ]);
 
   const avgScore = results.length ? (results.reduce((a, r) => a + (r.rawScore ?? 0), 0) / results.length).toFixed(1) : "-";
+  const tStatus = (tenant as unknown as { status?: string }).status ?? (tenant.active ? "ACTIVE" : "SUSPENDED");
 
   return (
     <div className="space-y-6">
-      <Link href="/superadmin" className="text-sm text-slate-500 hover:text-slate-900">← Kembali</Link>
-      <h1 className="text-2xl font-bold">{tenant.name} <span className="text-sm font-normal text-slate-500">({tenant.slug} • {tenant.plan})</span></h1>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card><CardHeader><CardTitle className="text-sm">Results</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{results.length}</CardContent></Card>
-        <Card><CardHeader><CardTitle className="text-sm">Sessions</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{sessions.length}</CardContent></Card>
-        <Card><CardHeader><CardTitle className="text-sm">Avg Score</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{avgScore}</CardContent></Card>
+      <Link href="/superadmin/tenants" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-violet-700">
+        <ArrowLeft className="h-4 w-4" /> Kembali ke Tenants
+      </Link>
+
+      {/* Header */}
+      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white sm:p-8">
+        <div className="absolute -right-10 -top-10 h-[300px] w-[300px] rounded-full bg-white/10 blur-3xl" />
+        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-lg">
+              <Building2 className="h-6 w-6" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-bold tracking-tight">{tenant.name}</h1>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${tStatus === "ACTIVE" ? "bg-emerald-400 text-emerald-950" : tStatus === "PENDING" ? "bg-amber-400 text-amber-900" : "bg-white/20 text-white"}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${tStatus === "ACTIVE" ? "bg-emerald-700" : tStatus === "PENDING" ? "bg-amber-700" : "bg-white"}`} />
+                  {tStatus}
+                </span>
+              </div>
+              <p className="text-sm text-violet-200">{tenant.slug} • {tenant.plan} • {tenant.billingEmail ?? "-"} • Dibuat {new Date(tenant.createdAt).toLocaleDateString("id-ID")}</p>
+              <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                <span className="rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">{results.length} Hasil</span>
+                <span className="rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">{sessions.length} Sesi</span>
+                <span className="rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">{users.length} User</span>
+              </div>
+            </div>
+          </div>
+          <TenantActions tenantId={tenant.id} tenantName={tenant.name} />
+        </div>
       </div>
 
-      <Card>
-        <CardHeader><CardTitle>Hasil per Tenant</CardTitle></CardHeader>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm font-medium text-violet-100">
+              <Award className="h-4 w-4" /> Results
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold">{results.length}</div>
+            <div className="mt-1 text-xs text-violet-200">Avg score {avgScore}</div>
+          </CardContent>
+        </Card>
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-blue-600 to-cyan-600 text-white shadow-lg">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm font-medium text-blue-100">
+              <Activity className="h-4 w-4" /> Sessions
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold">{sessions.length}</div>
+            <div className="mt-1 text-xs text-blue-100">{sessions.filter((s) => s.status === "IN_PROGRESS").length} berjalan</div>
+          </CardContent>
+        </Card>
+        <Card className="border-violet-100 shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><Users className="h-4 w-4" /></span>
+              Avg Score
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold">{avgScore}</div>
+            <div className="mt-1 text-xs text-slate-500">{users.length} user • {sessions.length} sesi</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="rounded-2xl border-violet-100 shadow-sm">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-900 text-white"><FileText className="h-4 w-4" /></span>
+            Hasil per Tenant
+          </CardTitle>
+          <Badge variant="secondary" className="rounded-full font-mono">{results.length} hasil</Badge>
+        </CardHeader>
         <CardContent>
-          {results.length === 0 ? <div className="text-sm text-slate-500">Belum ada hasil untuk tenant ini.</div> : (
-            <div className="overflow-x-auto">
+          {results.length === 0 ? (
+            <div className="rounded-2xl border border-dashed bg-slate-50/50 p-8 text-center text-sm text-slate-500">Belum ada hasil untuk tenant ini.</div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border">
               <table className="w-full text-sm">
-                <thead className="text-left text-xs text-slate-500"><tr><th className="py-2">Waktu</th><th>Peserta</th><th>Asesmen</th><th>Score</th><th>Klasifikasi</th><th>Aksi</th></tr></thead>
+                <thead className="bg-slate-50 text-left text-xs text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2.5 font-medium">Waktu</th>
+                    <th className="px-3 py-2.5 font-medium">Peserta</th>
+                    <th className="px-3 py-2.5 font-medium">Asesmen</th>
+                    <th className="px-3 py-2.5 font-medium">Score</th>
+                    <th className="px-3 py-2.5 font-medium">Klasifikasi</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Aksi</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {results.map((r) => (
-                    <tr key={r.id} className="border-t">
-                      <td className="py-2 text-xs">{new Date(r.generatedAt).toLocaleString("id-ID")}</td>
-                      <td>{r.session.user.name} <span className="text-xs text-slate-500">({r.session.user.username})</span></td>
-                      <td>{r.assessmentVersion.assessment.name}</td>
-                      <td>{r.rawScore ?? "-"} {r.percentile ? `(${r.percentile}%)` : ""}</td>
-                      <td>{r.classification ? <Badge>{r.classification}</Badge> : "-"}</td>
-                      <td><Link href={`/results/${r.id}`} className="text-xs text-slate-900 underline">Detail</Link></td>
+                    <tr key={r.id} className="border-t transition hover:bg-slate-50/50">
+                      <td className="px-3 py-2.5 text-xs text-slate-600">{new Date(r.generatedAt).toLocaleString("id-ID")}</td>
+                      <td className="px-3 py-2.5">
+                        <div className="font-medium leading-none">{r.session.user.name}</div>
+                        <div className="text-xs text-slate-500">{r.session.user.username}</div>
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-700">{r.assessmentVersion.assessment.name}</td>
+                      <td className="px-3 py-2.5 font-mono text-sm">{r.rawScore ?? "-"} {r.percentile ? <span className="text-slate-500">({r.percentile}%)</span> : ""}</td>
+                      <td className="px-3 py-2.5">{r.classification ? <Badge className="rounded-full bg-violet-600 text-white">{r.classification}</Badge> : <span className="text-slate-400">-</span>}</td>
+                      <td className="px-3 py-2.5 text-right">
+                        <Button asChild size="sm" variant="outline" className="rounded-full">
+                          <Link href={`/superadmin/results/${r.id}`}>Lihat →</Link>
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -58,8 +148,43 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card><CardHeader><CardTitle className="text-sm">Users ({users.length})</CardTitle></CardHeader><CardContent className="space-y-1 text-sm">{users.map((u) => <div key={u.id} className="flex justify-between border-b py-1"><span>{u.name} ({u.username})</span><Badge variant="secondary">{u.role}</Badge></div>)}</CardContent></Card>
-        <Card><CardHeader><CardTitle className="text-sm">Recent Sessions</CardTitle></CardHeader><CardContent className="space-y-1 text-sm">{sessions.slice(0, 10).map((s) => <div key={s.id} className="flex justify-between border-b py-1"><span>{s.assessmentVersion.assessment.name} • {s.user.name}</span><Badge>{s.status} {s.progress}%</Badge></div>)}</CardContent></Card>
+        <Card className="rounded-2xl border-violet-100 shadow-sm">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><Users className="h-4 w-4" /></span>
+              Users ({users.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {users.length === 0 ? (
+              <div className="text-sm text-slate-500">Tidak ada user.</div>
+            ) : (
+              users.map((u) => (
+                <div key={u.id} className="flex items-center justify-between rounded-xl border px-3 py-2 text-sm transition hover:bg-slate-50/50">
+                  <span className="font-medium">{u.name} <span className="text-xs font-normal text-slate-500">({u.username})</span></span>
+                  <Badge variant="secondary" className="rounded-full text-[11px]">{u.role}</Badge>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl border-violet-100 shadow-sm">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-blue-600"><Clock className="h-4 w-4" /></span>
+              Recent Sessions
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {sessions.slice(0, 10).map((s) => (
+              <div key={s.id} className="flex items-center justify-between rounded-xl border px-3 py-2 text-sm transition hover:bg-slate-50/50">
+                <span className="truncate pr-2">{s.assessmentVersion.assessment.name} <span className="text-slate-500">• {s.user.name}</span></span>
+                <Badge className={`shrink-0 rounded-full text-white ${s.status === "IN_PROGRESS" ? "bg-amber-500" : s.status === "SCORED" ? "bg-emerald-600" : "bg-slate-500"}`}>{s.status} {s.progress}%</Badge>
+              </div>
+            ))}
+            {sessions.length === 0 && <div className="text-sm text-slate-500">Belum ada sesi.</div>}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

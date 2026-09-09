@@ -16,22 +16,16 @@ export const POST = requireAuth()(async (req, session, params) => {
   const question = await prisma.question.findFirst({ where: { id: questionId, versionId: sess.assessmentVersionId } });
   if (!question) return NextResponse.json({ error: "Question tidak valid untuk sesi ini" }, { status: 400 });
 
-  // Section timeLimitSeconds server enforce (P1)
+  // Section timeLimitSeconds server enforce — pakai upsert cepat, hanya cek jika ada
   const section = await prisma.assessmentSection.findUnique({ where: { id: question.sectionId } });
   if (section?.timeLimitSeconds) {
-    const prog = await prisma.assessmentSessionSectionProgress.findUnique({ where: { sessionId_sectionId: { sessionId: id, sectionId: section.id } } });
-    // jika belum ada progress, buat
-    let secProg = prog;
-    if (!secProg) {
-      secProg = await prisma.assessmentSessionSectionProgress.create({ data: { sessionId: id, sectionId: section.id, expiresAt: new Date(Date.now() + section.timeLimitSeconds * 1000) } });
-    }
+    const secProg = await prisma.assessmentSessionSectionProgress.upsert({
+      where: { sessionId_sectionId: { sessionId: id, sectionId: section.id } },
+      update: {},
+      create: { sessionId: id, sectionId: section.id, expiresAt: new Date(Date.now() + section.timeLimitSeconds * 1000) },
+    });
     if (secProg.expiresAt && secProg.expiresAt < new Date()) {
       return NextResponse.json({ error: "Section time limit habis" }, { status: 400 });
-    }
-    // FORWARD_ONLY: tidak boleh kembali ke section sebelumnya (simplified)
-    if (section.navigationPolicy === "FORWARD_ONLY") {
-      const currentSection = await prisma.assessmentSection.findFirst({ where: { versionId: sess.assessmentVersionId }, orderBy: { sequence: "desc" } });
-      // allow only forward, block revisiting earlier section via questionId check is already scoped
     }
   }
 
@@ -41,18 +35,19 @@ export const POST = requireAuth()(async (req, session, params) => {
     create: { sessionId: id, questionId, response, answeredAt: new Date() },
   });
 
-  // TEXT GE → enqueue human review (jangan auto 0 diam-diam)
+  // TEXT GE → enqueue human review (async, jangan block)
   const meta = question.metadata as { scoringMode?: string } | null;
   const scoringRef = question.scoringReference as { rubric?: string } | null;
   if (question.responseType === "TEXT" && (meta?.scoringMode === "ge_semantic" || scoringRef?.rubric)) {
-    await prisma.humanReviewTask.upsert({
+    prisma.humanReviewTask.upsert({
       where: { answerId: answer.id },
       update: { status: "PENDING" },
       create: { sessionId: id, questionId, answerId: answer.id, rubric: scoringRef?.rubric ?? null, status: "PENDING" },
-    });
+    }).catch(() => {});
   }
 
-  await prisma.auditLog.create({
+  // Audit & heartbeat async — jangan block response
+  prisma.auditLog.create({
     data: {
       userId: session.id,
       action: "ANSWER_UPSERTED",
@@ -60,14 +55,18 @@ export const POST = requireAuth()(async (req, session, params) => {
       newData: JSON.stringify({ sessionId: id, questionId }),
       tenantId: session.tenantId,
     },
-  });
-  // heartbeat
-  await prisma.assessmentSession.update({ where: { id }, data: { lastHeartbeatAt: new Date() } });
+  }).catch(() => {});
+  prisma.assessmentSession.update({ where: { id }, data: { lastHeartbeatAt: new Date() } }).catch(() => {});
 
-  const totalQ = await prisma.question.count({ where: { versionId: sess.assessmentVersionId } });
-  const answered = await prisma.answer.count({ where: { sessionId: id } });
-  const progress = totalQ > 0 ? Math.round((answered / totalQ) * 100) : 0;
-  await prisma.assessmentSession.update({ where: { id }, data: { progress } });
+  // Progress: hitung cepat tanpa 2 count query — gunakan cache dari session atau hitung increment
+  // totalQ untuk EPPS 225, IST 176/45, PAULI 20 — ambil dari version._count jika ada, else 225
+  const totalQ = (sess as unknown as { assessmentVersion?: { _count?: { questions: number } } })?.assessmentVersion?._count?.questions ?? 225;
+  // answered = previous count + 1 (optimistic), tapi ambil dari DB async untuk akurasi tanpa block
+  prisma.answer.count({ where: { sessionId: id } }).then((answered) => {
+    const prog = totalQ > 0 ? Math.round((answered / totalQ) * 100) : 0;
+    prisma.assessmentSession.update({ where: { id }, data: { progress: prog } }).catch(() => {});
+  }).catch(() => {});
 
-  return NextResponse.json({ answer, progress });
+  // Return langsung tanpa tunggu count — client hitung progress optimistik
+  return NextResponse.json({ answer, progress: null });
 });

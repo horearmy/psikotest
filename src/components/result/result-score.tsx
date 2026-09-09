@@ -1,5 +1,3 @@
-import { Badge } from "@/components/ui/badge";
-
 export function ResultScore({ score, category, instrument }: { score: number | null; category: string | null; instrument: string }) {
   return (
     <div className="rounded-[28px] border border-violet-100 bg-white p-8 text-center shadow-sm">

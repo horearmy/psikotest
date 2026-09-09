@@ -5,11 +5,15 @@ import "./globals.css";
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "swap",
+  preload: true,
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
+  preload: true,
 });
 
 export const metadata: Metadata = {
@@ -18,10 +22,12 @@ export const metadata: Metadata = {
     "Platform asesmen psikologi konfigurabel: CFIT, IST, Army Alpha, C3, EPP, MPPI dengan engine deterministik dan profesional review.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+import { ImpersonateBanner } from "@/components/impersonate-banner";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[#fcfcf9] text-slate-900">{children}</body>
+      <body className="min-h-full flex flex-col bg-[#fcfcf9] text-slate-900"><ImpersonateBanner />{children}</body>
     </html>
   );
 }

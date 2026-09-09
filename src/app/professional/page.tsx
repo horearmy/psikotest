@@ -7,7 +7,7 @@ export default function ProfessionalPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+      <main className="w-full flex-1 px-4 py-10">
         <h1 className="text-3xl font-bold">Profesional</h1>
         <p className="mt-1 text-sm text-slate-500">Workflow review, metodologi snapshot, dan report verifiable untuk penggunaan profesional.</p>
         <div className="mt-6 grid gap-4 md:grid-cols-3">

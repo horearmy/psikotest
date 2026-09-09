@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, logAudit } from "@/lib/api-guard";
 import crypto from "crypto";
@@ -8,28 +9,31 @@ function hashKey(key: string) {
 }
 
 export const GET = requireAuth("ADMIN")(async (req, session) => {
-  if (!session.tenantId) return NextResponse.json({ error: "No tenant" }, { status: 400 });
-  const keys = await prisma.apiKey.findMany({ where: { tenantId: session.tenantId! }, select: { id: true, name: true, scopes: true, active: true, createdAt: true, expiresAt: true } });
+  const tenantId = session.tenantId;
+  if (!tenantId) return NextResponse.json({ error: "No tenant" }, { status: 400 });
+  const keys = await prisma.apiKey.findMany({ where: { tenantId }, select: { id: true, name: true, scopes: true, active: true, createdAt: true, expiresAt: true } });
   return NextResponse.json(keys);
 });
 
 export const POST = requireAuth("ADMIN")(async (req, session) => {
-  if (!session.tenantId) return NextResponse.json({ error: "No tenant" }, { status: 400 });
+  const tenantId = session.tenantId;
+  if (!tenantId) return NextResponse.json({ error: "No tenant" }, { status: 400 });
   const { name, scopes = [], expiresAt } = await req.json();
   if (!name) return NextResponse.json({ error: "Name wajib" }, { status: 400 });
   const rawKey = `psk_${crypto.randomBytes(24).toString("hex")}`;
   const keyHash = hashKey(rawKey);
-  const created = await prisma.apiKey.create({ data: { tenantId: session.tenantId!, name, keyHash, scopes, expiresAt: expiresAt ? new Date(expiresAt) : null, createdBy: session.id } });
+  const created = await prisma.apiKey.create({ data: { tenantId, name, keyHash, scopes, expiresAt: expiresAt ? new Date(expiresAt) : null, createdBy: session.id } });
   await logAudit(session, "APIKEY_CREATED", "APIKEY", { newData: { name, scopes } }, req as NextRequest);
   return NextResponse.json({ id: created.id, key: rawKey, scopes: created.scopes }, { status: 201 });
 });
 
 export const DELETE = requireAuth("ADMIN")(async (req, session) => {
+  const tenantId = session.tenantId;
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id wajib" }, { status: 400 });
-  if (!session.tenantId) return NextResponse.json({ error: "No tenant" }, { status: 400 });
-  const key = await prisma.apiKey.findFirst({ where: { id, tenantId: session.tenantId! } });
+  if (!tenantId) return NextResponse.json({ error: "No tenant" }, { status: 400 });
+  const key = await prisma.apiKey.findFirst({ where: { id, tenantId } });
   if (!key) return NextResponse.json({ error: "Not found" }, { status: 404 });
   await prisma.apiKey.update({ where: { id }, data: { active: false, revokedAt: new Date() } });
   await logAudit(session, "APIKEY_REVOKED", "APIKEY", { oldData: { id } }, req as NextRequest);

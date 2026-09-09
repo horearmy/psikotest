@@ -38,7 +38,9 @@ describe("assessment session autosave", () => {
 
   it("progress terhitung benar", async () => {
     await prisma.answer.upsert({ where: { sessionId_questionId: { sessionId, questionId: q2 } }, update: { response: "A" }, create: { sessionId, questionId: q2, response: "A" } });
-    const totalQ = await prisma.question.count({ where: { versionId: (await prisma.assessmentSession.findUnique({ where: { id: sessionId } }))!.assessmentVersionId } });
+    const session = await prisma.assessmentSession.findUnique({ where: { id: sessionId } });
+    if (!session) throw new Error("session not found");
+    const totalQ = await prisma.question.count({ where: { versionId: session.assessmentVersionId } });
     const answered = await prisma.answer.count({ where: { sessionId } });
     const progress = Math.round((answered / totalQ) * 100);
     expect(progress).toBe(Math.round((2 / totalQ) * 100));

@@ -30,8 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (JANGAN commit .env dengan secret asli)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -42,6 +43,10 @@ next-env.d.ts
 
 # local
 dev.log
+dev.out
+dev.err
+.dev.pid
+*.pid
 .agents/
 .claude/
 .cursor/

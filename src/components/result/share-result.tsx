@@ -32,10 +32,10 @@ export function ShareResult({ resultId, title }: { resultId: string; title: stri
       <div className="flex items-center gap-2 text-sm font-semibold"><Share2 className="h-4 w-4" /> Bagikan Hasil</div>
       <p className="mt-1 text-xs text-slate-500">Bagikan ringkasan, bukan jawaban item atau data sensitif.</p>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button onClick={() => share("wa")} variant="outline" className="rounded-full"><Share2 className="mr-1 h-4 w-4" /> WhatsApp</Button>
-        <Button onClick={() => share("copy")} variant="outline" className="rounded-full"><LinkIcon className="mr-1 h-4 w-4" /> Salin Link</Button>
+        <Button onClick={() => void share("wa")} variant="outline" className="rounded-full"><Share2 className="mr-1 h-4 w-4" /> WhatsApp</Button>
+        <Button onClick={() => void share("copy")} variant="outline" className="rounded-full"><LinkIcon className="mr-1 h-4 w-4" /> Salin Link</Button>
       </div>
-      <Button onClick={downloadPdf} className="mt-2 w-full rounded-full"><FileDown className="mr-1 h-4 w-4" /> Download PDF</Button>
+      <Button onClick={() => void downloadPdf()} className="mt-2 w-full rounded-full"><FileDown className="mr-1 h-4 w-4" /> Download PDF</Button>
     </div>
   );
 }

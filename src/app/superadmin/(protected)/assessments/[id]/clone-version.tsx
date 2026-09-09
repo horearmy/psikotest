@@ -19,5 +19,5 @@ export function CloneVersionButton({ assessmentId, sourceVersionId }: { assessme
       router.refresh();
     } catch { setError("Error jaringan"); } finally { setLoading(false); }
   }
-  return <div><Button onClick={clone} disabled={loading}>{loading ? "Membuat Draft..." : "Clone ke Draft Baru"}</Button>{error && <p className="mt-2 text-xs text-red-600">{error}</p>}</div>;
+  return <div><Button onClick={() => void clone()} disabled={loading}>{loading ? "Membuat Draft..." : "Clone ke Draft Baru"}</Button>{error && <p className="mt-2 text-xs text-red-600">{error}</p>}</div>;
 }

@@ -21,6 +21,9 @@ export function PauliPerformanceChart({
     return <PauliChartEmptyState />;
   }
 
+  const peak = vm.peak;
+  const lowest = vm.lowest;
+
   const isPartial = vm.dataStatus.missingIntervals > 0 && vm.dataStatus.missingIntervals < vm.dataStatus.expectedIntervals;
   const isMismatch = vm.validation === "MISMATCH";
 
@@ -81,14 +84,12 @@ export function PauliPerformanceChart({
 
               {trendSegment && <ReferenceLine segment={trendSegment as never} stroke="var(--chart-trend)" strokeDasharray="5 5" strokeWidth={1.6} />}
 
-              {vm.peak &&
-                vm.peak.positions.map((pos) => (
-                  <ReferenceDot key={`peak-${pos}`} x={pos} y={vm.peak!.value} r={6} fill="var(--chart-peak)" stroke="white" strokeWidth={1.5} />
-                ))}
-              {vm.lowest &&
-                vm.lowest.positions.map((pos) => (
-                  <ReferenceDot key={`low-${pos}`} x={pos} y={vm.lowest!.value} r={5} fill="var(--chart-low)" stroke="white" strokeWidth={1.5} />
-                ))}
+              {peak && peak.positions.map((pos) => (
+                <ReferenceDot key={`peak-${pos}`} x={pos} y={peak.value} r={6} fill="var(--chart-peak)" stroke="white" strokeWidth={1.5} />
+              ))}
+              {lowest && lowest.positions.map((pos) => (
+                <ReferenceDot key={`low-${pos}`} x={pos} y={lowest.value} r={5} fill="var(--chart-low)" stroke="white" strokeWidth={1.5} />
+              ))}
             </LineChart>
           </ResponsiveContainer>
         </div>

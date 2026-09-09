@@ -17,10 +17,14 @@ export default async function ProfilePage() {
   if (!user) redirect("/login");
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Profil Akun</h1>
-        <p className="text-sm text-slate-500">Kelola informasi akun Anda — tenant: {tenant?.name ?? "—"}</p>
+    <div className="w-full space-y-6">
+      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white sm:p-8">
+        <div className="absolute -right-10 -top-10 h-[200px] w-[200px] rounded-full bg-white/10 blur-3xl" />
+        <h1 className="text-2xl font-bold tracking-tight">Profil Akun — Enterprise</h1>
+        <p className="text-sm text-violet-200">Kelola identitas, tenant, dan akses • {tenant?.name ?? "—"} • {user.role}</p>
+        <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs backdrop-blur">
+          <span className="h-2 w-2 rounded-full bg-emerald-400" /> {tenant?.plan ?? "FREE"} • {tenant?.active ? "Aktif" : "Nonaktif"}
+        </div>
       </div>
 
       <Card>

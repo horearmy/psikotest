@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest} from "next/server";
+import { NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
 function clear(res: NextResponse) {
@@ -35,6 +36,6 @@ export async function POST(req: NextRequest) {
   return res;
 }
 
-export async function GET() {
+export function GET() {
   return NextResponse.json({ error: "Gunakan POST dengan CSRF" }, { status: 405 });
 }

@@ -7,9 +7,25 @@ export async function scoreAssessment(sessionId: string) {
   const code = session.assessmentVersion.assessment.code;
   if (code === "IST" || code === "IST_AMTHAUER") {
     const { scoreIST } = await import("./ist/engine");
-    const res = await scoreIST(sessionId);
-    // IST via generic Result untuk sekarang (RW), SW butuh norma → flag
+    await scoreIST(sessionId);
     return scoreGeneric({ sessionId });
+  }
+  if (code === "EPPS") {
+    const { scoreEPPS } = await import("./epps/engine");
+    const eppsRes = await scoreEPPS(sessionId);
+    // Simpan via generic + tambah metadata EPPS lengkap (r/c/profile)
+    const generic = await scoreGeneric({ sessionId });
+    await prisma.result.update({
+      where: { id: generic.id },
+      data: {
+        metadata: {
+          ...(generic.metadata as object ?? {}),
+          epps: { consistency: eppsRes.consistency, validity: eppsRes.validity, total: eppsRes.total, needsReview: eppsRes.needsReview, r: eppsRes.r, c: eppsRes.c, profile: eppsRes.profile, consistencyDetails: eppsRes.consistencyDetails },
+        },
+      },
+    });
+    // Update ResultDimension rawScores sudah via generic, tapi pastikan 15 ada
+    return generic;
   }
   // Pauli via /api/pauli/analyze sudah pakai pauli/engine.ts
   return scoreGeneric({ sessionId });

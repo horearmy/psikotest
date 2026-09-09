@@ -35,6 +35,7 @@ export default async function PauliReportPage({
   let loadedFromDb = false;
   let loadedResultId: string | null = resultId ?? null;
   if (isDemoMode) loadedResultId = null; // preview tidak pakai resultId
+  void loadedResultId; // assigned elsewhere, kept for API
 
   // Jika resultId ada, load spesifik (dari daftar Laporan)
   if (!isDemoMode && resultId) {
@@ -71,8 +72,8 @@ export default async function PauliReportPage({
           performances = meta.periods as Array<number | null>;
           wrongs = (meta.wrongPerInterval as Array<number | null>) ?? undefined;
           correcteds = (meta.correctedPerInterval as Array<number | null>) ?? undefined;
-          loadedFromDb = true;
-          loadedResultId = latest.id;
+loadedFromDb = true;
+           // loadedResultId removed - not used for rendering
         } else {
           // akun demo yang belum pernah tes → tampilkan demo agar tidak kosong (sesuai "akun demo tidak dapat melihat laporan")
           isDemoMode = true;

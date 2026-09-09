@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- imageUrl adalah dynamic uploaded image */
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

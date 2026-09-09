@@ -175,6 +175,7 @@ export default function PauliSessionPage() {
       } catch {}
     }
     router.push(`/assessment/pauli/report?correct=${statsRef.current.correct}&attempt=${statsRef.current.attempt}&corrections=${statsRef.current.corrections}&intervals=${param}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- finish hanya dipanggil saat user submit, bukan reactive
   }, [router, buildIntervalsParam]);
 
   const goDemo = useCallback(() => {
@@ -278,10 +279,10 @@ export default function PauliSessionPage() {
           <Button variant="outline" size="sm" onClick={() => alert("Petunjuk: Jumlahkan satuan, mis 4+8=12 → 2. Backspace = koreksi.")}>
             Petunjuk
           </Button>
-          <Button size="sm" className="bg-violet-600 hover:bg-violet-700 text-white" onClick={goReport}>
+          <Button size="sm" className="bg-violet-600 hover:bg-violet-700 text-white" onClick={() => void goReport()}>
             Akhiri Tes — Lihat Laporan
           </Button>
-          <Button variant="outline" size="sm" onClick={goDemo}>
+          <Button variant="outline" size="sm" onClick={() => void goDemo()}>
             Demo 60 Menit Deterministik
           </Button>
         </div>

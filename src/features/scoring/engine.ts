@@ -23,6 +23,9 @@ export async function scoreSession({ sessionId }: ScoringInput) {
   const dimensionScores = new Map<string, number>();
   for (const dim of version.dimensions) dimensionScores.set(dim.code, 0);
 
+  // Kumpulkan jawaban yang butuh human review (TEXT tanpa auto-grader, GE dengan rubric)
+  const pendingReviewAnswers: Array<{ answerId: string; questionId: string; rubric?: string }> = [];
+
   for (const ans of session.answers) {
     const q = ans.question;
     const resp = ans.response as unknown;
@@ -49,10 +52,12 @@ export async function scoreSession({ sessionId }: ScoringInput) {
         points = Math.max(0, Math.min(maxScore, num));
       }
     } else if (q.responseType === "TEXT") {
-      // GE & TEXT butuh review manusia / AI rubric — jangan auto 0 diam-diam
-      // Skor 0 sementara, tapi tandai untuk antrian review
+      // TEXT / GE (scoringMode ge_semantic) butuh review manusia — jangan auto 0 diam-diam
       points = 0;
-      // TODO: enqueue untuk human review jika scoringMode ge_semantic
+      const isSemantic = meta?.scoringMode === "ge_semantic" || !!scoringRef?.rubric;
+      if (isSemantic) {
+        pendingReviewAnswers.push({ answerId: ans.id, questionId: q.id, rubric: scoringRef?.rubric ?? undefined });
+      }
     }
 
     rawScore += points;
@@ -63,11 +68,11 @@ export async function scoreSession({ sessionId }: ScoringInput) {
     if (dimensionScores.has("TOTAL")) dimensionScores.set("TOTAL", (dimensionScores.get("TOTAL") ?? 0) + points);
   }
 
+  const needsReview = pendingReviewAnswers.length > 0;
+
   // norm conversion — range lookup, filter populasi jika ada di session.metadata
-  let percentile: number | undefined;
-  let standardScore: number | undefined;
-  let stenScore: number | undefined;
-  let tScore: number | undefined;
+let percentile: number | undefined;
+   let standardScore: number | undefined;
   if (version.normTables.length > 0) {
     const meta = session.metadata as { population?: string; ageBand?: string; sexGroup?: string; educationGroup?: string } | null;
     let pool = version.normTables;
@@ -80,8 +85,6 @@ export async function scoreSession({ sessionId }: ScoringInput) {
     // Tie-break deterministik sudah via sort
     percentile = candidate.percentile ?? undefined;
     standardScore = candidate.standardScore ?? undefined;
-    stenScore = candidate.stenScore ?? undefined;
-    tScore = candidate.tScore ?? undefined;
   }
 
   // interpretation
@@ -109,9 +112,10 @@ export async function scoreSession({ sessionId }: ScoringInput) {
     const existing = await tx.result.findUnique({ where: { sessionId } });
     if (existing) {
       await tx.resultDimension.deleteMany({ where: { resultId: existing.id } });
+      await tx.humanReviewTask.deleteMany({ where: { sessionId } });
       const updated = await tx.result.update({
         where: { sessionId },
-        data: { rawScore, standardScore, percentile, classification, methodologySnapshot, assessmentVersionId: version.id, userId: session.userId },
+        data: { rawScore, standardScore, percentile, classification, methodologySnapshot, metadata: { ...(existing.metadata as object | null ?? {}), needsReview, pendingReviewCount: pendingReviewAnswers.length }, assessmentVersionId: version.id, userId: session.userId },
       });
       for (const [code, score] of dimensionScores) {
         const dimension = version.dimensions.find((d) => d.code === code);
@@ -143,6 +147,7 @@ export async function scoreSession({ sessionId }: ScoringInput) {
         percentile,
         classification,
         methodologySnapshot,
+        metadata: { needsReview, pendingReviewCount: pendingReviewAnswers.length } as object,
       },
     });
 
@@ -168,6 +173,20 @@ export async function scoreSession({ sessionId }: ScoringInput) {
     }
 
     await tx.assessmentSession.update({ where: { id: sessionId }, data: { status: "SCORED", completedAt: new Date() } });
+
+    // Enqueue human review tasks untuk TEXT/GE yang tidak bisa auto-scored
+    if (pendingReviewAnswers.length > 0) {
+      await tx.humanReviewTask.createMany({
+        data: pendingReviewAnswers.map((p) => ({
+          sessionId,
+          questionId: p.questionId,
+          answerId: p.answerId,
+          rubric: p.rubric,
+          status: "PENDING",
+        })),
+        skipDuplicates: true,
+      });
+    }
 
     return result;
   });

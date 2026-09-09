@@ -6,240 +6,99 @@
 - Local:         http://localhost:3000
 - Network:       http://192.168.1.37:3000
 - Environments: .env
-✓ Ready in 788ms
-✓ Running next.config.ts took 58ms
+✓ Ready in 806ms
+✓ Running next.config.ts took 63ms
 
- GET /login 200 in 1050ms (next.js: 684ms, application-code: 366ms)
-✓ Compiled in 771ms
-⚠ [next]/internal/font/google/geist_a71539c9.module.css
-Warning: Error while requesting resource
-There was an issue establishing a connection while requesting https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_a71539c9.module.css
-    [next]/internal/font/google/geist_a71539c9.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-Warning: Error while requesting resource
-There was an issue establishing a connection while requesting https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-    [next]/internal/font/google/geist_mono_8d43a2aa.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_a71539c9.module.css
-Warning: next/font: warning:
-Failed to download Geist from Google Fonts. Using a fallback font instead.
-If you are offline or behind a proxy, self-host the font with next/font/local, or set HTTP_PROXY/HTTPS_PROXY so Next.js can reach fonts.googleapis.com.
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_a71539c9.module.css
-    [next]/internal/font/google/geist_a71539c9.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-Warning: next/font: warning:
-Failed to download Geist Mono from Google Fonts. Using a fallback font instead.
-If you are offline or behind a proxy, self-host the font with next/font/local, or set HTTP_PROXY/HTTPS_PROXY so Next.js can reach fonts.googleapis.com.
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-    [next]/internal/font/google/geist_mono_8d43a2aa.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_a71539c9.module.css
-Warning: Error while requesting resource
-There was an issue establishing a connection while requesting https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_a71539c9.module.css
-    [next]/internal/font/google/geist_a71539c9.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-Warning: Error while requesting resource
-There was an issue establishing a connection while requesting https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-    [next]/internal/font/google/geist_mono_8d43a2aa.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_a71539c9.module.css
-Warning: next/font: warning:
-Failed to download Geist from Google Fonts. Using a fallback font instead.
-If you are offline or behind a proxy, self-host the font with next/font/local, or set HTTP_PROXY/HTTPS_PROXY so Next.js can reach fonts.googleapis.com.
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_a71539c9.module.css
-    [next]/internal/font/google/geist_a71539c9.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-Warning: next/font: warning:
-Failed to download Geist Mono from Google Fonts. Using a fallback font instead.
-If you are offline or behind a proxy, self-host the font with next/font/local, or set HTTP_PROXY/HTTPS_PROXY so Next.js can reach fonts.googleapis.com.
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-    [next]/internal/font/google/geist_mono_8d43a2aa.js
-    ./src/app/layout.tsx
-
-
- GET /superadmin/login 200 in 468ms (next.js: 173ms, application-code: 295ms)
-⚠ [next]/internal/font/google/geist_a71539c9.module.css
-Warning: Error while requesting resource
-There was an issue establishing a connection while requesting https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_a71539c9.module.css
-    [next]/internal/font/google/geist_a71539c9.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-Warning: Error while requesting resource
-There was an issue establishing a connection while requesting https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-    [next]/internal/font/google/geist_mono_8d43a2aa.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_a71539c9.module.css
-Warning: next/font: warning:
-Failed to download Geist from Google Fonts. Using a fallback font instead.
-If you are offline or behind a proxy, self-host the font with next/font/local, or set HTTP_PROXY/HTTPS_PROXY so Next.js can reach fonts.googleapis.com.
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_a71539c9.module.css
-    [next]/internal/font/google/geist_a71539c9.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-Warning: next/font: warning:
-Failed to download Geist Mono from Google Fonts. Using a fallback font instead.
-If you are offline or behind a proxy, self-host the font with next/font/local, or set HTTP_PROXY/HTTPS_PROXY so Next.js can reach fonts.googleapis.com.
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-    [next]/internal/font/google/geist_mono_8d43a2aa.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_a71539c9.module.css
-Warning: Error while requesting resource
-There was an issue establishing a connection while requesting https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_a71539c9.module.css
-    [next]/internal/font/google/geist_a71539c9.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-Warning: Error while requesting resource
-There was an issue establishing a connection while requesting https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-    [next]/internal/font/google/geist_mono_8d43a2aa.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_a71539c9.module.css
-Warning: next/font: warning:
-Failed to download Geist from Google Fonts. Using a fallback font instead.
-If you are offline or behind a proxy, self-host the font with next/font/local, or set HTTP_PROXY/HTTPS_PROXY so Next.js can reach fonts.googleapis.com.
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_a71539c9.module.css
-    [next]/internal/font/google/geist_a71539c9.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-Warning: next/font: warning:
-Failed to download Geist Mono from Google Fonts. Using a fallback font instead.
-If you are offline or behind a proxy, self-host the font with next/font/local, or set HTTP_PROXY/HTTPS_PROXY so Next.js can reach fonts.googleapis.com.
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-    [next]/internal/font/google/geist_mono_8d43a2aa.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_a71539c9.module.css
-Warning: Error while requesting resource
-There was an issue establishing a connection while requesting https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_a71539c9.module.css
-    [next]/internal/font/google/geist_a71539c9.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-Warning: Error while requesting resource
-There was an issue establishing a connection while requesting https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-    [next]/internal/font/google/geist_mono_8d43a2aa.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_a71539c9.module.css
-Warning: next/font: warning:
-Failed to download Geist from Google Fonts. Using a fallback font instead.
-If you are offline or behind a proxy, self-host the font with next/font/local, or set HTTP_PROXY/HTTPS_PROXY so Next.js can reach fonts.googleapis.com.
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_a71539c9.module.css
-    [next]/internal/font/google/geist_a71539c9.js
-    ./src/app/layout.tsx
-
-
-⚠ [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-Warning: next/font: warning:
-Failed to download Geist Mono from Google Fonts. Using a fallback font instead.
-If you are offline or behind a proxy, self-host the font with next/font/local, or set HTTP_PROXY/HTTPS_PROXY so Next.js can reach fonts.googleapis.com.
-
-Import trace:
-  Server Component:
-    [next]/internal/font/google/geist_mono_8d43a2aa.module.css
-    [next]/internal/font/google/geist_mono_8d43a2aa.js
-    ./src/app/layout.tsx
-
-
- GET /superadmin/assessments/cmtjn2gp00001chpgy2oo74jr 307 in 10.1s (next.js: 8.2s, application-code: 1857ms)
+ GET /superadmin/assessments/cmts1ts8l0001ch5g6rizs1ce 200 in 2.3s (next.js: 1593ms, application-code: 686ms)
+ GET /api/v1/superadmin/epps/scoring-status 200 in 186ms (next.js: 107ms, application-code: 79ms)
+ GET /api/v1/superadmin/epps/scoring-status 200 in 34ms (next.js: 7ms, application-code: 27ms)
+ GET /assessment/epps/session 200 in 898ms (next.js: 767ms, application-code: 130ms)
+ POST /api/v1/assessment-sessions 200 in 125ms (next.js: 86ms, application-code: 39ms)
+ POST /api/v1/assessment-sessions 200 in 135ms (next.js: 76ms, application-code: 58ms)
+ GET /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto 200 in 1055ms (next.js: 1002ms, application-code: 54ms)
+ GET /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto 200 in 70ms (next.js: 11ms, application-code: 58ms)
+ GET /api/auth/me 200 in 122ms (next.js: 101ms, application-code: 21ms)
+ GET /api/auth/me 200 in 43ms (next.js: 8ms, application-code: 35ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 1041ms (next.js: 1014ms, application-code: 27ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 55ms (next.js: 26ms, application-code: 29ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 30ms (next.js: 10ms, application-code: 20ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 25ms (next.js: 10ms, application-code: 15ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 40ms (next.js: 20ms, application-code: 20ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 43ms (next.js: 19ms, application-code: 24ms)
+ GET /assessment/epps/session 200 in 207ms (next.js: 17ms, application-code: 189ms)
+ GET /superadmin/assessments/cmts1ts8l0001ch5g6rizs1ce 200 in 370ms (next.js: 25ms, application-code: 345ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 58ms (next.js: 21ms, application-code: 38ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 49ms (next.js: 13ms, application-code: 36ms)
+✓ Compiled in 346ms
+ GET /assessment/epps/session 200 in 175ms (next.js: 40ms, application-code: 135ms)
+ GET /superadmin/assessments/cmts1ts8l0001ch5g6rizs1ce 200 in 310ms (next.js: 19ms, application-code: 291ms)
+ POST /api/v1/assessment-sessions 200 in 335ms (next.js: 71ms, application-code: 264ms)
+ GET /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto 200 in 93ms (next.js: 20ms, application-code: 73ms)
+✓ Compiled in 473ms
+ GET /assessment/epps/session 200 in 89ms (next.js: 20ms, application-code: 69ms)
+ GET /superadmin/assessments/cmts1ts8l0001ch5g6rizs1ce 200 in 215ms (next.js: 28ms, application-code: 187ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 44ms (next.js: 22ms, application-code: 22ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 50ms (next.js: 22ms, application-code: 28ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 49ms (next.js: 24ms, application-code: 25ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 52ms (next.js: 20ms, application-code: 32ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 43ms (next.js: 10ms, application-code: 32ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 63ms (next.js: 10ms, application-code: 53ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 39ms (next.js: 13ms, application-code: 25ms)
+ GET /assessment/epps/session 200 in 138ms (next.js: 19ms, application-code: 119ms)
+ POST /api/v1/assessment-sessions 200 in 36ms (next.js: 5ms, application-code: 32ms)
+ POST /api/v1/assessment-sessions 200 in 73ms (next.js: 6ms, application-code: 67ms)
+ GET /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto 200 in 78ms (next.js: 15ms, application-code: 63ms)
+ GET /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto 200 in 78ms (next.js: 8ms, application-code: 70ms)
+ GET /api/auth/me 200 in 119ms (next.js: 78ms, application-code: 41ms)
+ GET /api/auth/me 200 in 88ms (next.js: 16ms, application-code: 72ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 47ms (next.js: 17ms, application-code: 30ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 42ms (next.js: 17ms, application-code: 25ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 63ms (next.js: 29ms, application-code: 35ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 59ms (next.js: 29ms, application-code: 30ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 132ms (next.js: 11ms, application-code: 121ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 54ms (next.js: 21ms, application-code: 33ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 55ms (next.js: 28ms, application-code: 26ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 45ms (next.js: 23ms, application-code: 21ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 55ms (next.js: 26ms, application-code: 29ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 54ms (next.js: 32ms, application-code: 22ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 45ms (next.js: 16ms, application-code: 30ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 62ms (next.js: 36ms, application-code: 26ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 54ms (next.js: 27ms, application-code: 27ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 56ms (next.js: 34ms, application-code: 22ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 249ms (next.js: 19ms, application-code: 230ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 53ms (next.js: 26ms, application-code: 26ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 48ms (next.js: 23ms, application-code: 25ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 47ms (next.js: 20ms, application-code: 27ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 65ms (next.js: 20ms, application-code: 45ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 48ms (next.js: 20ms, application-code: 28ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 43ms (next.js: 12ms, application-code: 32ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 60ms (next.js: 35ms, application-code: 25ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 32ms (next.js: 13ms, application-code: 18ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 38ms (next.js: 9ms, application-code: 29ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 130ms (next.js: 13ms, application-code: 117ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 24ms (next.js: 10ms, application-code: 14ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 35ms (next.js: 13ms, application-code: 22ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 26ms (next.js: 10ms, application-code: 16ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 47ms (next.js: 17ms, application-code: 30ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 52ms (next.js: 19ms, application-code: 33ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 31ms (next.js: 11ms, application-code: 19ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 33ms (next.js: 11ms, application-code: 22ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 59ms (next.js: 27ms, application-code: 32ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 54ms (next.js: 26ms, application-code: 28ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 136ms (next.js: 20ms, application-code: 116ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 34ms (next.js: 10ms, application-code: 24ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 53ms (next.js: 19ms, application-code: 34ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 44ms (next.js: 11ms, application-code: 33ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 48ms (next.js: 12ms, application-code: 36ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 31ms (next.js: 13ms, application-code: 18ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 29ms (next.js: 11ms, application-code: 17ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 42ms (next.js: 16ms, application-code: 26ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 44ms (next.js: 19ms, application-code: 26ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 49ms (next.js: 14ms, application-code: 35ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 174ms (next.js: 21ms, application-code: 154ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 42ms (next.js: 18ms, application-code: 23ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 35ms (next.js: 14ms, application-code: 21ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 56ms (next.js: 28ms, application-code: 28ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 32ms (next.js: 10ms, application-code: 21ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 45ms (next.js: 19ms, application-code: 26ms)
+ POST /api/v1/assessment-sessions/cmttfksvc0002chx4irvmqlto/heartbeat 200 in 33ms (next.js: 9ms, application-code: 24ms)

@@ -84,7 +84,8 @@ export function analyzePauli(input: AnalyzePauliInput): PauliAnalysis {
     });
   }
   for (let n = 1; n <= config.intervalCount; n++) {
-    if (byNum.has(n)) normalized.push(byNum.get(n)!);
+    const existing = byNum.get(n);
+    if (existing) normalized.push(existing);
     else {
       const { startSecond, endSecond } = getIntervalTimeRange(n, config);
       normalized.push({ intervalNumber: n, startSecond, endSecond, performance: null, wrong: null, corrected: null, missedAddition: null, trenchCount: null, deviationDistance: null });
@@ -156,7 +157,7 @@ export function analyzePauli(input: AnalyzePauliInput): PauliAnalysis {
   const tp = maxPositions.length ? Math.min(...maxPositions) : null;
   const tpCategory = categorizeTp(tp, profile);
   const tiCategory = categorizeTi(ti, profile);
-  const sigmaCategory = categorizeSigma(sigma, profile);
+  const sigmaCategory = n > 0 ? categorizeSigma(sigma, profile) : null;
 
   const totalWrong = normalized.reduce((a, x) => a + (x.wrong ?? 0), 0);
   const hasWrong = normalized.some((x) => x.wrong != null);

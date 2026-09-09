@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutDashboard,
@@ -14,7 +14,6 @@ import {
   Sparkles,
   Timer,
   BookOpen,
-  Settings,
   ChevronDown,
   ChevronRight,
   Building2,
@@ -45,6 +44,7 @@ function getGroups(role: string, isDemo: boolean): NavGroup[] {
       title: "AKUN",
       items: [
         { href: "/dashboard/profile", label: "Profil", icon: User },
+        { href: "/dashboard/billing", label: "Billing", icon: Building2 },
         // Tenant / Builder hanya untuk ADMIN/MANAGER, demo PARTICIPANT tidak dapat masuk builder
         ...((role === "ADMIN" || role === "MANAGER" || role === "SUPER_ADMIN") && !isDemo ? [{ href: "/organization", label: "Tenant", icon: Building2 } as NavItem] : []),
       ],
@@ -61,6 +61,7 @@ function isActive(pathname: string, href: string) {
 
 export function DashboardSidebar({ open, onClose, name, role, username }: { open: boolean; onClose: () => void; name: string; role: string; username?: string }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const isDemo = username === "demo" || name === "Demo User";
   const groups = getGroups(role, isDemo);
@@ -137,10 +138,7 @@ export function DashboardSidebar({ open, onClose, name, role, username }: { open
             </div>
           </div>
           <button
-            onClick={async () => {
-              await fetch("/api/auth/logout", { method: "POST", headers: { "x-csrf-token": document.cookie.split("; ").find((s) => s.trim().startsWith("csrf_token="))?.split("=")[1] ?? "" } });
-              window.location.assign("/login");
-            }}
+onClick={() => { fetch("/api/auth/logout", { method: "POST", headers: { "x-csrf-token": document.cookie.split("; ").find((s) => s.trim().startsWith("csrf_token="))?.split("=")[1] ?? "" } }).finally(() => { router.push("/login"); router.refresh(); }); }}
             className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2 text-xs text-slate-600 hover:bg-slate-50"
           >
             <LogOut className="h-3.5 w-3.5" /> Keluar

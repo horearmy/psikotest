@@ -8,17 +8,34 @@ datasource db {
 }
 
 // ── Tenant & User ──
+enum TenantStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
 model Tenant {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
   name           String
-  slug           String   @unique
-  plan           String   @default("FREE")
-  active         Boolean  @default(true)
+  slug           String       @unique
+  plan           String       @default("FREE")
+  status         TenantStatus @default(ACTIVE)
+  active         Boolean      @default(true)
   billingEmail   String?
   planUpdatedAt  DateTime?
   limits         Json?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  verifiedAt     DateTime?
+  verifiedBy     String?
+  rejectionReason String?     @db.Text
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   users       User[]
   assessments Assessment[]
@@ -26,8 +43,26 @@ model Tenant {
   auditLogs   AuditLog[]
   apiKeys     ApiKey[]
   organizations Organization[]
+  verifications VerificationRequest[]
 
   @@index([slug])
+  @@index([status])
+}
+
+model VerificationRequest {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String?
+  plan      String
+  status    TenantStatus @default(PENDING)
+  notes     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([tenantId])
 }
 
 enum Role {
@@ -48,6 +83,7 @@ model User {
   passwordHash String
   role         Role     @default(PARTICIPANT)
   tenantId     String?
+  status       UserStatus @default(ACTIVE)
   totpSecret   String?
   totpEnabled  Boolean  @default(false)
   webauthnCredentials Json?
@@ -64,6 +100,7 @@ model User {
   @@unique([tenantId, username])
   @@index([tenantId])
   @@index([email])
+  @@index([status])
 }
 
 model LoginAttempt {

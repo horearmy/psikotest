@@ -13,6 +13,8 @@ import { RecommendationCard } from "@/components/result/recommendation-card";
 import { ValidityCard } from "@/components/result/validity-card";
 import { AssessmentMetadata } from "@/components/result/assessment-metadata";
 import { ShareResult } from "@/components/result/share-result";
+import { EPPSAnswerSheet } from "@/components/assessment/epps/EPPSAnswerSheet";
+import { EPPSReport } from "@/components/assessment/epps/EPPSReport";
 
 export default async function ResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,10 +28,59 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
       session: { include: { user: true, assessmentVersion: { include: { sections: { include: { questions: true } } } } } },
     },
   });
-  if (!result || result.userId !== session.id) redirect("/dashboard");
+  const isSuperAdmin = session.role === "SUPER_ADMIN";
+  const isTenantAdmin = session.role === "ADMIN" && result?.session?.tenantId === session.tenantId;
+  if (!result || (result.userId !== session.id && !isSuperAdmin && !isTenantAdmin)) redirect("/dashboard");
+  const tenant = session.tenantId ? await prisma.tenant.findUnique({ where: { id: session.tenantId } }) : null;
+  const isFreeEpps = (tenant?.plan === "FREE" || (tenant?.limits as unknown as { trial?: boolean })?.trial) && result.assessmentVersion.assessment.code === "EPPS";
+  if (isFreeEpps) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#f8f7ff]">
+        <SiteHeader />
+        <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center px-4 py-12">
+          <div className="rounded-3xl border border-amber-200 bg-white p-8 text-center shadow">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-600">🔒</div>
+            <h1 className="mt-4 text-xl font-bold">Laporan EPPS Terkunci</h1>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">Akun FREE dapat mengerjakan 225 soal EPPS, tetapi laporan lengkap 15 skala + persentil + interpretasi hanya untuk tenant terdaftar (PRO/ENTERPRISE). Upgrade untuk membuka laporan.</p>
+            <a href="/pricing" className="mt-4 inline-flex rounded-full bg-violet-600 px-6 py-2 text-sm font-medium text-white">Upgrade ke PRO</a>
+          </div>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
 
   const totalQuestions = result.session.assessmentVersion.sections.reduce((a, s) => a + s.questions.length, 0);
   const answered = result.session.progress ? Math.round((result.session.progress / 100) * totalQuestions) : result.dimensions.reduce((a, d) => a + d.rawScore, 0);
+  const isEPPS = result.assessmentVersion.assessment.code === "EPPS";
+  function validityText(c?: { validity?: string; consistency?: number }) {
+    if (!c) return "pending";
+    return c.validity ?? (c.consistency != null && c.consistency < 10 ? "MERAGUKAN" : "DAPAT_DIINTERPRETASI");
+  }
+  if (isEPPS) {
+    const answers = await prisma.answer.findMany({ where: { sessionId: result.sessionId }, orderBy: { question: { sequence: "asc" } }, include: { question: true } });
+    const eppsAnswers = answers.map((a) => ({ item_no: (a.question as unknown as { sequence: number }).sequence, selected: (a.response as unknown as string) as "A" | "B", answered_at: a.answeredAt.toISOString() }));
+    const eppsMeta = (result.metadata as unknown as { epps?: { r?: Record<string, number>; c?: Record<string, number>; profile?: Record<string, string>; consistency?: number; validity?: string } })?.epps;
+    const scales = result.dimensions.map((d) => ({ code: d.dimension.code, name: d.dimension.name, raw: d.rawScore, percentile: d.percentile, category: d.category, r: eppsMeta?.r?.[d.dimension.code] ?? null, c: eppsMeta?.c?.[d.dimension.code] ?? null, profile: eppsMeta?.profile?.[d.dimension.code] as "+" | "-" | "0" | null ?? null }));
+    const consistency = (result.metadata as unknown as { epps?: { consistency?: number; validity?: string } })?.epps;
+    const eppsScales = scales.length ? scales : ["ACH","DEF","ORD","EXH","AUT","AFF","INT","SUC","DOM","ABA","NUR","CHG","END","HET","AGG"].map((c) => ({ code: c, name: c, raw: null, percentile: null, category: null, r: eppsMeta?.r?.[c] ?? null, c: eppsMeta?.c?.[c] ?? null, profile: eppsMeta?.profile?.[c] as "+" | "-" | "0" | null ?? null }));
+    return (
+      <div className="flex min-h-screen flex-col bg-[#f8f7ff]">
+        <SiteHeader />
+        <main className="w-full flex-1 px-4 py-6 sm:px-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h1 className="text-xl font-bold">Laporan EPPS — 225 Item</h1>
+            <span className="rounded-full bg-violet-600 px-3 py-1 text-xs text-white">{result.assessmentVersion.assessment.name} • {validityText(consistency)}</span>
+          </div>
+          <EPPSAnswerSheet answers={eppsAnswers} participant={{ name: session.name, testDate: new Date(result.generatedAt).toLocaleDateString("id-ID"), testId: result.id }} />
+          <div className="mt-6">
+            <EPPSReport participant={{ name: session.name, testDate: new Date(result.generatedAt).toLocaleDateString("id-ID"), testId: result.id }} instrument={{ name: result.assessmentVersion.assessment.name, version: result.assessmentVersion.version, scoringKeyVersion: (result.methodologySnapshot as { scoringVersion?: string })?.scoringVersion, normVersion: (result.methodologySnapshot as { normVersion?: string })?.normVersion }} consistency={consistency ? { score: consistency.consistency ?? null, status: consistency.validity ?? "pending", pairsChecked: 15 } : undefined} scales={eppsScales} total={eppsScales.reduce((a, s) => a + (s.raw ?? 0), 0)} />
+          </div>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
   const strengths = result.classification === "Average-High" ? ["Kemampuan analitis baik", "Cepat memahami pola", "Problem solving kuat"] : [];
   const developments = result.classification === "Low" ? ["Perlu latihan pola rutin", "Tingkatkan kecepatan pemrosesan"] : ["Konsistensi pada soal kompleks"];
   const recommendations = result.dimensions.flatMap((d) => getRecommendations(d.dimension.code, d.rawScore, d.category));
@@ -37,7 +88,7 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
   return (
     <div className="flex min-h-screen flex-col bg-[#f8f7ff]">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+      <main className="w-full flex-1 px-4 py-6 sm:px-6">
         <div className="sticky top-[68px] z-10 -mx-4 mb-6 flex gap-2 overflow-x-auto border-b border-violet-100 bg-white/80 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-full sm:border sm:px-2">
           <a href="#ringkasan" className="rounded-full bg-violet-600 px-3 py-1.5 text-xs font-medium text-white">Ringkasan</a>
           <a href="#skor" className="rounded-full px-3 py-1.5 text-xs hover:bg-violet-50">Skor</a>

@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, logAudit } from "@/lib/api-guard";
 import Papa from "papaparse";
@@ -26,7 +27,7 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
     return NextResponse.json({ error: "File harus CSV" }, { status: 400 });
   }
 
-  let targetSectionId = sectionId;
+  let targetSectionId: string | null = sectionId ?? null;
   if (!targetSectionId) {
     const firstSection = await prisma.assessmentSection.findFirst({ where: { versionId }, orderBy: { sequence: "asc" } });
     if (!firstSection) return NextResponse.json({ error: "Belum ada section untuk version ini, buat section dulu" }, { status: 400 });
@@ -120,7 +121,7 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
         const question = await tx.question.create({
           data: {
             versionId,
-            sectionId: targetSectionId!,
+            sectionId: targetSectionId,
             sequence: row.sequence,
             prompt: row.prompt,
             responseType: row.responseType as never,

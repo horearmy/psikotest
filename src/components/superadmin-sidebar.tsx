@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutDashboard,
@@ -19,7 +19,6 @@ import {
   LogOut,
   Sparkles,
   UserCheck,
-  Timer,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -68,6 +67,7 @@ function isActive(pathname: string, href: string) {
 
 export function SuperadminSidebar({ open, onClose, name }: { open: boolean; onClose: () => void; name: string }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   return (
@@ -138,10 +138,7 @@ export function SuperadminSidebar({ open, onClose, name }: { open: boolean; onCl
             </div>
           </div>
           <button
-            onClick={async () => {
-              await fetch("/api/auth/logout", { method: "POST", headers: { "x-csrf-token": document.cookie.split("; ").find((s) => s.trim().startsWith("csrf_token="))?.split("=")[1] ?? "" } });
-              window.location.assign("/");
-            }}
+onClick={() => { fetch("/api/auth/logout", { method: "POST", headers: { "x-csrf-token": document.cookie.split("; ").find((s) => s.trim().startsWith("csrf_token="))?.split("=")[1] ?? "" } }).finally(() => { router.push("/"); router.refresh(); }); }}
             className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-2 text-xs text-violet-100 hover:bg-white/15"
           >
             <LogOut className="h-3.5 w-3.5" /> Keluar

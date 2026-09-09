@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ShieldCheck, Sparkles, LayoutDashboard, LogOut } from "lucide-react";
+import { BackLogoutConfirm } from "./back-logout-confirm";
 
 const publicNav = [
   { href: "/assessment", label: "Assessment" },
@@ -29,7 +30,9 @@ export function SiteHeader() {
   }, []);
   const nav = session ? userNav : publicNav;
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-violet-200/50 bg-white/80 backdrop-blur-xl">
+    <>
+      <BackLogoutConfirm isLoggedIn={!!session} />
+      <header className="sticky top-0 z-40 w-full border-b border-violet-200/50 bg-white/80 backdrop-blur-xl">
       <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-3">
           <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-md">
@@ -76,7 +79,8 @@ export function SiteHeader() {
             </>
           )}
         </div>
-      </div>
-    </header>
+        </div>
+      </header>
+    </>
   );
 }

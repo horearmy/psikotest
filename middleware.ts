@@ -1,8 +1,14 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
 if (!process.env.AUTH_SECRET) {
   throw new Error("AUTH_SECRET environment variable is required");
+}
+if (process.env.NODE_ENV === "production" && !process.env.UPSTASH_REDIS_REST_URL) {
+  // Rate limit akan in-memory per-instance → tidak akurat di multi-instance (Vercel/Fly/Railway)
+  // Untuk production scaling, wajib set UPSTASH_REDIS_REST_URL + TOKEN.
+  console.warn("[rate-limit] UPSTASH_REDIS_REST_URL kosong — fallback in-memory, tidak akurat di multi-instance");
 }
 const secret = new TextEncoder().encode(process.env.AUTH_SECRET);
 
@@ -49,8 +55,11 @@ function verifyCsrf(req: NextRequest): boolean {
   const cookie = req.cookies.get("csrf_token")?.value;
   if (!token || !cookie) return false;
   if (token.length !== cookie.length) return false;
+  const enc = new TextEncoder();
+  const a = enc.encode(token);
+  const b = enc.encode(cookie);
   let result = 0;
-  for (let i = 0; i < token.length; i++) result |= token.charCodeAt(i) ^ cookie.charCodeAt(i);
+  for (let i = 0; i < a.length; i++) result |= a[i] ^ b[i];
   return result === 0;
 }
 
@@ -74,10 +83,10 @@ function addSecurityHeaders(res: NextResponse): NextResponse {
   res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   res.headers.set("X-DNS-Prefetch-Control", "off");
   if (process.env.NODE_ENV === "production") {
-    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; upgrade-insecure-requests");
+    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; upgrade-insecure-requests");
     res.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
   } else {
-    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+    res.headers.set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss: http://localhost:* http://127.0.0.1:*; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
   }
   return res;
 }
@@ -87,9 +96,7 @@ export async function middleware(req: NextRequest) {
   const ip = clientIp(req);
 
   const PUBLIC_PATHS = ["/", "/login", "/register", "/superadmin/login", "/api/auth/login", "/api/auth/register", "/api/auth/superadmin-login", "/api/auth/demo"];
-  const isPublicApi = pathname.startsWith("/api/auth") && !pathname.startsWith("/api/auth/logout") && !pathname.startsWith("/api/auth/demo");
-  const isLogoutApi = pathname === "/api/auth/logout";
-  // x-api-key untuk /api/v1/* — validasi di api-guard, sini hanya lewatkan rate-limit tenant
+  const isPublicApi = pathname.startsWith("/api/auth") && !pathname.startsWith("/api/auth/logout") && !pathname.startsWith("/api/auth/demo") && !pathname.startsWith("/api/auth/superadmin-login");
   const hasApiKey = !!req.headers.get("x-api-key") && pathname.startsWith("/api/v1/");
   const isPauliDemo = req.nextUrl.searchParams.get("demo") === "1" && pathname.startsWith("/assessment/pauli/report");
   const isPauliReport = !isPauliDemo && (pathname.startsWith("/assessment/pauli/report") || pathname.startsWith("/assessment/pauli/analyze"));

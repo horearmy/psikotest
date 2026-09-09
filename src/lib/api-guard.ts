@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getSession, SessionUser } from "./auth";
+import type { NextRequest} from "next/server";
+import { NextResponse } from "next/server";
+import { getSession, type SessionUser } from "./auth";
 import { runWithTenant } from "./prisma";
 
 type RouteHandler = (
@@ -28,7 +29,7 @@ export function requireAuth(...roles: string[]) {
         await prisma.apiKey.update({ where: { id: key.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
         const params = ctx?.params ? await ctx.params : undefined;
         // fake session for apiKey
-        const fakeSession = { id: key.createdBy ?? "api-key", name: `api-key:${key.name}`, username: `apikey:${key.name}`, role: "ADMIN", tenantId: key.tenantId } as SessionUser;
+        const fakeSession = { id: key.createdBy ?? "api-key", name: `api-key:${key.name}`, username: `apikey:${key.name}`, role: key.scopes.includes("ADMIN") ? "ADMIN" : "VIEWER", tenantId: key.tenantId } as SessionUser;
         return runWithTenant(key.tenantId, async () => handler(req, fakeSession, params));
       }
       const session = await getSession();

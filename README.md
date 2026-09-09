@@ -1,5 +1,32 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## 🔐 Security & Environment
+
+**File `.env` dilindungi berlapis:**
+
+| Layer | Mekanisme |
+|---|---|
+| Git ignore | `.env*` di `.gitignore`, dengan negation `!.env.example` |
+| NTFS ACL (Windows) | `.env` explicit allow untuk current user + SYSTEM + Admins saja (inheritance di-`/inheritance:r`) |
+| Pre-commit hook | `npm run security:install-hooks` aktifkan `.git/hooks/pre-commit` |
+| Security check script | `npm run security:check` scan: tracked .env, hardcoded secret pattern (AWS/GitHub/OpenAI/JWT/private key), `.env.example` tidak punya secret asli, `.env` tidak kekurangan key |
+| Runtime protection | `src/lib/auth.ts` **throw** di production kalau `AUTH_SECRET` lemah; `email.ts` mask PII |
+
+**Setup cepat untuk dev baru:**
+```bash
+cp .env.example .env          # lalu isi DATABASE_URL, AUTH_SECRET, SUPERADMIN_SECRET
+# generate strong AUTH_SECRET:
+node -e "console.log(require('crypto').randomBytes(32).toString('hex')+'-x')"
+npm install
+npm run security:install-hooks # aktifkan pre-commit hook
+npm run security:check         # verifikasi
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+**Bypass darurat:** `git commit --no-verify` (hindari kecuali urgent).
+
 ## Getting Started
 
 First, run the development server:

@@ -79,15 +79,19 @@ export function categorizeSigma(value: number | null, profile: ScoringProfile): 
 export function categorizeTi(value: number | null, profile: ScoringProfile): "Baik" | "Sedang" | "Kurang" | null {
   if (value == null) return null;
   const { baikMin, baikMax, sedangMin, sedangMax } = profile.tiThresholds;
-  if (value >= baikMin && value <= baikMax) return "Baik";
-  if (value >= sedangMin && value <= sedangMax) return "Sedang";
+  if (value > baikMax) return null; // di luar spec (panduan hanya definisikan ≤58)
+  if (value >= baikMin) return "Baik";
+  if (value > sedangMax) return null; // gap 46<x<47 — out of spec
+  if (value >= sedangMin) return "Sedang";
   return "Kurang";
 }
 export function categorizeTp(value: number | null, profile: ScoringProfile): "Baik" | "Sedang" | "Kurang" | null {
   if (value == null) return null;
   const { baikMin, baikMax, sedangMin, sedangMax } = profile.tpThresholds;
-  if (value >= baikMin && value <= baikMax) return "Baik";
-  if (value >= sedangMin && value <= sedangMax) return "Sedang";
+  if (value > baikMax) return null; // di luar spec (panduan hanya definisikan ≤18)
+  if (value >= baikMin) return "Baik";
+  if (value > sedangMax) return null; // gap 15<x<16 — out of spec
+  if (value >= sedangMin) return "Sedang";
   return "Kurang";
 }
 export function categorizeSa(value: number | null, profile: ScoringProfile): "Baik" | "Sedang" | "Kurang" | null {
@@ -147,11 +151,10 @@ export function calcSiQuadrants(
     return { q1: null, q2: null, q3: null, q4: null, total: null };
   }
   const q1 = (q1Vals.reduce((a, b) => a + b, 0) * 100) / (4 * mean);
-  const q2 = (q2Vals.reduce((a, b) => a + b, 0) * 100) / (4 * mean);
-  const q3 = (q3Vals.reduce((a, b) => a + b, 0) * 100) / (4 * mean);
-  const q4 = (q4Vals.reduce((a, b) => a + b, 0) * 100) / (4 * mean);
-  const total = (q1 + q2 + q3 + q4) * 100 / (16 * mean) ? ((q1 + q2 + q3 + q4) / 4) : null;
-  // Rumus sumber Sec 13: Si_Total = (Si_Q1+Q2+Q3+Q4)×100/(16×Mean) — tetapi Si_Q sudah ×100/(4×Mean), jadi Si total = average
+const q2 = (q2Vals.reduce((a, b) => a + b, 0) * 100) / (4 * mean);
+   const q3 = (q3Vals.reduce((a, b) => a + b, 0) * 100) / (4 * mean);
+   const q4 = (q4Vals.reduce((a, b) => a + b, 0) * 100) / (4 * mean);
+   // Rumus sumber Sec 13: Si_Total = (Si_Q1+Q2+Q3+Q4)×100/(16×Mean) — tetapi Si_Q sudah ×100/(4×Mean), jadi Si total = average
   // Untuk kompatibilitas, kita pakai rata-rata kuadran dan juga hitung via total absolut
   const totalAbs = vals.filter((v): v is number => v != null).reduce((a, b) => a + b, 0);
   const totalViaAbs = (totalAbs * 100) / (16 * mean);

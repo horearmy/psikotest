@@ -8,7 +8,10 @@ if (!process.env.AUTH_SECRET) {
   throw new Error("AUTH_SECRET environment variable is required");
 }
 if (process.env.AUTH_SECRET.length < 32 || !/[^a-zA-Z0-9]/.test(process.env.AUTH_SECRET)) {
-  console.warn("AUTH_SECRET harus >=32 chars dan mengandung non-alphanumeric untuk keamanan");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET lemah: harus >=32 chars dan mengandung non-alphanumeric. Production refused to start.");
+  }
+  if (process.env.DEBUG === "true") console.warn("AUTH_SECRET lemah (<32 chars atau hanya alnum). Tidak masalah untuk dev, wajib di-fix untuk production.");
 }
 const secret = new TextEncoder().encode(process.env.AUTH_SECRET);
 

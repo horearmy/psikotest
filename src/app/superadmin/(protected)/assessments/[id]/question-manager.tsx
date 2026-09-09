@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element -- semua <img> di sini menampilkan uploaded stimulus (URL dinamis), tidak bisa di-optimize next/image */
 
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,7 +33,7 @@ function NormForm({ assessmentId, versionId, isDraft }: { assessmentId: string; 
     if (res.ok) window.location.reload();
   }
   return (
-    <form onSubmit={submit} className="space-y-2">
+    <form onSubmit={(e) => { void submit(e); }} className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs">Raw Score<Input value={raw} onChange={(e) => setRaw(e.target.value)} type="number" required /></label>
         <label className="text-xs">Percentile<Input value={perc} onChange={(e) => setPerc(e.target.value)} type="number" placeholder="0-100" /></label>
@@ -70,7 +71,7 @@ function IstNormForm({ assessmentId, versionId, isDraft }: { assessmentId: strin
     if (res.ok) window.location.reload();
   }
   return (
-    <form onSubmit={submit} className="space-y-2">
+    <form onSubmit={(e) => { void submit(e); }} className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs">Subtes
           <select value={subtest} onChange={(e) => setSubtest(e.target.value)} className="w-full rounded-xl border px-2 py-2 text-sm">
@@ -115,7 +116,7 @@ function ScoringForm({ assessmentId, versionId, isDraft }: { assessmentId: strin
     if (res.ok) window.location.reload();
   }
   return (
-    <form onSubmit={submit} className="space-y-2">
+    <form onSubmit={(e) => { void submit(e); }} className="space-y-2">
       <label className="text-xs">Scope<Input value={scope} onChange={(e) => setScope(e.target.value)} placeholder="TOTAL" required /></label>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs">Dimension Code<Input value={dim} onChange={(e) => setDim(e.target.value)} placeholder="TOTAL" /></label>
@@ -142,11 +143,11 @@ function QuestionPreview({ q, onClose }: { q: QDetail; onClose: () => void }) {
   const correctNumeric = (q.scoringReference as { correctValue?: string } | null)?.correctValue;
   const isWU = q.section.name.includes("WU") || q.section.name.includes("FA") || q.responseType === "IMAGE_CHOICE";
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => void onClose()}>
       <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6" onClick={(e)=>e.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
           <Badge variant="secondary">{q.section.name} • #{q.sequence} • {q.responseType} {isWU && "• gambar"}</Badge>
-          <Button variant="ghost" size="sm" onClick={onClose}>Tutup</Button>
+          <Button variant="ghost" size="sm" onClick={() => void onClose()}>Tutup</Button>
         </div>
         <div className="space-y-3">
           <div className="rounded-xl border bg-slate-50 p-4 text-sm leading-relaxed">{q.prompt}</div>
@@ -261,10 +262,10 @@ function EditDialog({ q, sections, assessmentId, versionId, onClose, onSaved }: 
     setLoading(false);
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => void onClose()}>
       <div className="max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white p-6" onClick={(e)=>e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">Edit Soal #{q.sequence} — {q.section.name}</h3><Button variant="ghost" size="sm" onClick={onClose}>Tutup</Button></div>
-        <form onSubmit={submit} className="space-y-3">
+        <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">Edit Soal #{q.sequence} — {q.section.name}</h3><Button variant="ghost" size="sm" onClick={() => void onClose()}>Tutup</Button></div>
+        <form onSubmit={(e) => { void submit(e); }} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs">Section<select value={form.sectionId} onChange={(e)=>setForm({...form,sectionId:e.target.value})} className="w-full rounded-xl border px-3 py-2 text-sm">{sections.map((s)=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
             <label className="text-xs">Sequence<Input value={form.sequence} onChange={(e)=>setForm({...form,sequence:e.target.value})} type="number" required /></label>
@@ -289,7 +290,7 @@ function EditDialog({ q, sections, assessmentId, versionId, onClose, onSaved }: 
                 {(["A","B","C","D","E"] as const).map((lbl)=>(
                   <div key={lbl} className="rounded-xl border p-2">
                     <div className="text-xs font-medium">Opsi {lbl} {form.isCorrect===lbl && <span className="text-emerald-600">● kunci</span>}</div>
-                    <Input type="file" accept="image/*" onChange={(e)=>handleOptFile(lbl,e)} className="mt-1" />
+                    <Input type="file" accept="image/*" onChange={(e)=>{ void handleOptFile(lbl,e); }} className="mt-1" />
                     {(form as unknown as Record<string,string>)[`option${lbl}Image`] && <img src={(form as unknown as Record<string,string>)[`option${lbl}Image`]} alt={`opsi ${lbl}`} className="mt-1 h-24 w-full object-contain rounded-lg border bg-white" />}
                     <Input value={(form as unknown as Record<string,string>)[`option${lbl}Image`] ?? ""} onChange={(e)=>setForm((s)=>({ ...s, [`option${lbl}Image` as const]: e.target.value }))} placeholder={`/uploads/ist/wu-${q.sequence}-${lbl.toLowerCase()}.png`} className="mt-1 text-xs" />
                   </div>
@@ -311,14 +312,14 @@ function EditDialog({ q, sections, assessmentId, versionId, onClose, onSaved }: 
           )}
           <div>
             <label className="text-xs">Upload Gambar (dari direktori sendiri)</label>
-            <Input type="file" accept="image/*" onChange={handleFile} disabled={uploading} />
+            <Input type="file" accept="image/*" onChange={(e) => { void handleFile(e); }} disabled={uploading} />
             {form.stimulusUrl && <div className="mt-1 overflow-hidden rounded-xl border"><img src={form.stimulusUrl} alt="preview" className="max-h-40 w-full object-contain" /></div>}
             <div className="text-[11px] text-slate-500">Pilih file → auto upload ke <code>public/uploads/ist/</code> → URL terisi otomatis. Max 5MB, image/*.</div>
           </div>
           {isGE && <label className="text-xs">Rubrik GE<textarea value={form.rubric} onChange={(e)=>setForm({...form,rubric:e.target.value})} rows={2} className="w-full rounded-xl border px-3 py-2 text-sm" placeholder="2=tepat,1=parsial,0=salah" /></label>}
           {msg && <div className="text-xs text-red-600">{msg}</div>}
           {uploading && <div className="text-xs text-violet-600">Mengupload...</div>}
-          <div className="flex gap-2"><Button type="submit" disabled={loading}>{loading?"Menyimpan...":"Simpan"}</Button><Button type="button" variant="outline" onClick={onClose}>Batal</Button></div>
+          <div className="flex gap-2"><Button type="submit" disabled={loading}>{loading?"Menyimpan...":"Simpan"}</Button><Button type="button" variant="outline" onClick={() => void onClose()}>Batal</Button></div>
         </form>
       </div>
     </div>
@@ -398,7 +399,7 @@ function SectionInstructionsEditor({ assessmentId, versionId, sections, isDraft 
                 <label className="text-xs font-medium">Instructions (petunjuk seksi)<textarea value={forms[s.id]?.instructions ?? ""} onChange={(e) => setForms((f) => ({ ...f, [s.id]: { ...f[s.id], instructions: e.target.value } }))} rows={4} className="w-full rounded-xl border px-3 py-2 text-sm" placeholder="Tulis petunjuk lengkap seksi ini — akan tampil sebelum seksi dimulai" /></label>
                 <label className="text-xs font-medium">Examples (JSON)<textarea value={forms[s.id]?.examples ?? ""} onChange={(e) => setForms((f) => ({ ...f, [s.id]: { ...f[s.id], examples: e.target.value } }))} rows={4} className="w-full rounded-xl border px-3 py-2 font-mono text-xs" placeholder='{"contoh": ["...", "..."]}' /></label>
                 {msg[s.id] && <div className="text-xs text-slate-600">{msg[s.id]}</div>}
-                <div className="flex gap-2"><Button size="sm" onClick={() => save(s.id)} disabled={saving === s.id}>{saving === s.id ? "Menyimpan..." : "Simpan"}</Button><Button size="sm" variant="outline" onClick={() => setEditing(null)}>Batal</Button></div>
+                <div className="flex gap-2"><Button size="sm" onClick={() => { void save(s.id); }} disabled={saving === s.id}>{saving === s.id ? "Menyimpan..." : "Simpan"}</Button><Button size="sm" variant="outline" onClick={() => setEditing(null)}>Batal</Button></div>
               </div>
             )}
           </div>
@@ -671,7 +672,7 @@ export function QuestionManager({
             {sections.map((section) => <div key={section.id} className="flex items-center justify-between rounded-xl border border-violet-100 bg-violet-50/50 px-3 py-2 text-sm"><span>{section.sequence}. {section.name} <span className="text-xs text-slate-400">{section.timeLimitSeconds ? `${Math.round(section.timeLimitSeconds/60)}′ (${section.timeLimitSeconds}s)` : "timer belum set"}</span></span><Badge variant="secondary">{questions.filter((q) => q.section.name === section.name).length} soal</Badge></div>)}
             {sections.length === 0 && <p className="text-sm text-slate-500">Belum ada section. Buat section sebelum menambahkan soal.</p>}
           </div>
-          <form onSubmit={handleSection} className="grid gap-3 sm:grid-cols-[1fr_120px_160px_auto] sm:items-end">
+          <form onSubmit={(e) => { void handleSection(e); }} className="grid gap-3 sm:grid-cols-[1fr_120px_160px_auto] sm:items-end">
             <label className="text-xs font-medium">Nama section<Input value={sectionForm.name} onChange={(e) => setSectionForm({ ...sectionForm, name: e.target.value })} placeholder="Section A" required /></label>
             <label className="text-xs font-medium">Urutan<Input type="number" min="1" value={sectionForm.sequence} onChange={(e) => setSectionForm({ ...sectionForm, sequence: e.target.value })} required /></label>
             <label className="text-xs font-medium">Timer (detik)<Input type="number" min="1" value={sectionForm.timeLimitSeconds} onChange={(e) => setSectionForm({ ...sectionForm, timeLimitSeconds: e.target.value })} placeholder="Opsional" /></label>
@@ -697,9 +698,9 @@ export function QuestionManager({
                       <td className="max-w-[320px] truncate" title={q.prompt}>{q.prompt}</td>
                       <td><Badge variant="secondary" className="text-[11px]">{q.responseType}</Badge></td>
                       <td className="flex gap-1 py-2">
-                        <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={()=>openPreview(q.id)}>Preview</Button>
-                        <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={!isDraft} onClick={()=>openEdit(q.id)}>Edit</Button>
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-600" disabled={!isDraft} onClick={()=>handleDelete(q.id)}>Hapus</Button>
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={()=>{ void openPreview(q.id); }}>Preview</Button>
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={!isDraft} onClick={()=>{ void openEdit(q.id); }}>Edit</Button>
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-600" disabled={!isDraft} onClick={()=>{ void handleDelete(q.id); }}>Hapus</Button>
                       </td>
                     </tr>
                   ))}
@@ -715,7 +716,7 @@ export function QuestionManager({
             <CardHeader><CardTitle className="text-sm">WU — Upload Soal Gambar Sekaligus (20 gambar)</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               <div className="text-xs text-slate-600">Pilih <b>20 gambar soal</b> (kubus net) sekaligus — urut WU-1..20 berdasarkan <code>nama file</code> sort alphabet. Akan di-upload ke <code>public/uploads/ist/</code> dan auto-set <code>stimulus</code> tiap soal.</div>
-              <Input type="file" accept="image/*" multiple onChange={handleBulkWUSoalImages} disabled={bulkWUSoalUploading || !isDraft} />
+              <Input type="file" accept="image/*" multiple onChange={(e) => { void handleBulkWUSoalImages(e); }} disabled={bulkWUSoalUploading || !isDraft} />
               {bulkWUSoalUploading && <div className="text-xs text-violet-600">{bulkWUSoalMsg}</div>}
               {!bulkWUSoalUploading && bulkWUSoalMsg && <div className="text-xs text-slate-600">{bulkWUSoalMsg}</div>}
             </CardContent>
@@ -728,7 +729,7 @@ export function QuestionManager({
                 <b>Opsi 2 — 100 gambar (20×5):</b> pilih 100 file urut A-E per soal → 5 pertama → WU-1 A-E, 5 berikut → WU-2 A-E, dst.<br/>
                 Urutan berdasarkan <code>nama file</code> sort alphabet — namai <code>a.png b.png c.png d.png e.png</code> atau <code>wu-1-a.png ...</code>.
               </div>
-              <Input type="file" accept="image/*" multiple onChange={handleBulkWUImages} disabled={bulkWUUploading || !isDraft} />
+              <Input type="file" accept="image/*" multiple onChange={(e) => { void handleBulkWUImages(e); }} disabled={bulkWUUploading || !isDraft} />
               {bulkWUUploading && <div className="text-xs text-violet-600">{bulkWUMsg}</div>}
               {!bulkWUUploading && bulkWUMsg && <div className="text-xs text-slate-600">{bulkWUMsg}</div>}
               <div className="text-[11px] text-slate-500">Juga bisa edit per soal via Edit (upload per opsi A-E). Stimulus soal juga bisa bulk di card atas.</div>
@@ -778,14 +779,14 @@ export function QuestionManager({
       <div className="flex gap-2">
         <Button variant={tab === "single" ? "default" : "outline"} onClick={() => setTab("single")} disabled={!isDraft}>Satu per Satu</Button>
         <Button variant={tab === "bulk" ? "default" : "outline"} onClick={() => setTab("bulk")} disabled={!isDraft}>Bulk CSV</Button>
-        <Button variant="ghost" onClick={downloadTemplate}>Download Template CSV</Button>
+        <Button variant="ghost" onClick={() => void downloadTemplate()}>Download Template CSV</Button>
       </div>
 
       {tab === "single" && (
         <Card>
           <CardHeader><CardTitle className="text-base">Tambah Soal Satu per Satu</CardTitle></CardHeader>
           <CardContent>
-            <form onSubmit={handleSingle} className="space-y-3">
+            <form onSubmit={(e) => { void handleSingle(e); }} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="text-xs font-medium">Section</label>
@@ -818,7 +819,7 @@ export function QuestionManager({
                 <div>
                   <label className="text-xs font-medium">Stimulus URL (opsional, untuk IMAGE)</label>
                   <Input value={form.stimulusUrl} onChange={(e) => setForm({ ...form, stimulusUrl: e.target.value })} placeholder="/uploads/ist/wu-137.svg" />
-                  <Input type="file" accept="image/*" onChange={handleSingleUpload} disabled={uploadingSingle} className="mt-1" />
+                  <Input type="file" accept="image/*" onChange={(e) => { void handleSingleUpload(e); }} disabled={uploadingSingle} className="mt-1" />
                   {uploadingSingle && <div className="text-[11px] text-violet-600">Mengupload...</div>}
                   {form.stimulusUrl && <img src={form.stimulusUrl} alt="preview" className="mt-1 max-h-32 rounded-xl border object-contain" />}
                 </div>
@@ -839,7 +840,7 @@ export function QuestionManager({
                     {(["A","B","C","D","E"] as const).map((lbl)=>(
                       <div key={lbl} className="rounded-xl border p-2">
                         <div className="text-xs font-medium">Opsi {lbl} {form.isCorrect===lbl && <span className="text-emerald-600">● kunci</span>}</div>
-                        <Input type="file" accept="image/*" onChange={(e)=>handleSingleOptUpload(lbl,e)} className="mt-1" />
+                        <Input type="file" accept="image/*" onChange={(e)=>{ void handleSingleOptUpload(lbl,e); }} className="mt-1" />
                         {(form as unknown as Record<string,string>)[`option${lbl}Image`] && <img src={(form as unknown as Record<string,string>)[`option${lbl}Image`]} alt={`opsi ${lbl}`} className="mt-1 h-24 w-full object-contain rounded-lg border bg-white" />}
                         <Input value={(form as unknown as Record<string,string>)[`option${lbl}Image`] ?? ""} onChange={(e)=>setForm((s)=>({ ...s, [`option${lbl}Image` as const]: e.target.value }))} placeholder={`/uploads/ist/wu-${form.sequence}-${lbl.toLowerCase()}.png`} className="mt-1 text-xs" />
                       </div>
@@ -887,7 +888,7 @@ export function QuestionManager({
               Template header: <code>prompt,responseType,sequence,optionA,optionB,optionC,optionD,isCorrect,scoreValue,stimulusUrl</code><br />
               isCorrect = A/B/C/D (atau TRUE/FALSE untuk TRUE_FALSE). stimulusUrl opsional untuk IMAGE (= /uploads/ist/...).
             </div>
-            <form onSubmit={handleBulk} className="space-y-3">
+            <form onSubmit={(e) => { void handleBulk(e); }} className="space-y-3">
               <div>
                 <label className="text-xs font-medium">Section</label>
                 <select name="sectionId" defaultValue={form.sectionId} className="w-full rounded-xl border px-3 py-2 text-sm">

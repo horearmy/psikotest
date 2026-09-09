@@ -80,11 +80,11 @@ export function VersionActions({ assessmentId, versionId, status }: { assessment
 
   return (
     <div className="flex flex-wrap gap-2">
-      {status === "DRAFT" && <Button size="sm" onClick={() => updateStatus("REVIEW")} disabled={loading}>Submit for Review</Button>}
-      {status === "REVIEW" && <Button size="sm" onClick={() => updateStatus("APPROVED")} disabled={loading}>Approve</Button>}
-      {status === "APPROVED" && <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={publish} disabled={loading}>Publish</Button>}
-      {status !== "PUBLISHED" && status !== "ARCHIVED" && <Button size="sm" variant="outline" onClick={archive} disabled={loading}>Archive</Button>}
-      {(status === "PUBLISHED" || status === "ARCHIVED") && <Button size="sm" variant="outline" className="border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100" onClick={revertToDraft} disabled={loading}>Revert ke Draft</Button>}
+      {status === "DRAFT" && <Button size="sm" onClick={() => void updateStatus("REVIEW")} disabled={loading}>Submit for Review</Button>}
+      {status === "REVIEW" && <Button size="sm" onClick={() => void updateStatus("APPROVED")} disabled={loading}>Approve</Button>}
+      {status === "APPROVED" && <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => void publish()} disabled={loading}>Publish</Button>}
+      {status !== "PUBLISHED" && status !== "ARCHIVED" && <Button size="sm" variant="outline" onClick={() => void archive()} disabled={loading}>Archive</Button>}
+      {(status === "PUBLISHED" || status === "ARCHIVED") && <Button size="sm" variant="outline" className="border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100" onClick={() => void revertToDraft()} disabled={loading}>Revert ke Draft</Button>}
       {status === "PUBLISHED" && <span className="text-xs text-emerald-600 font-medium">● Published</span>}
       {msg && <span className="text-xs text-red-600">{msg}</span>}
     </div>

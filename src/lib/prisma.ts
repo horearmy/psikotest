@@ -4,7 +4,14 @@ import { AsyncLocalStorage } from "async_hooks";
 const tenantStore = new AsyncLocalStorage<string | null>();
 
 const TENANT_SCOPED = new Set(["User", "Assessment", "AssessmentSession", "AuditLog", "Organization", "ApiKey"]);
-// Result/Answer/Campaign tidak punya tenantId langsung — isolasi via session/organization, bukan via extension
+// Assessment bisa punya tenantId=null (global superadmin) → visible untuk semua tenant
+// Model lain strict-match tenantId user
+const GLOBAL_NULLABLE = new Set(["Assessment"]);
+
+function tenantWhere(tenantId: string, model: string): Record<string, unknown> {
+  if (GLOBAL_NULLABLE.has(model)) return { OR: [{ tenantId: null }, { tenantId }] };
+  return { tenantId };
+}
 
 function createPrismaClient() {
   return new PrismaClient().$extends({
@@ -15,9 +22,9 @@ function createPrismaClient() {
             const tenantId = tenantStore.getStore();
             if (tenantId) {
               if (args.where && typeof args.where === "object" && "OR" in (args.where as Record<string, unknown>)) {
-                args.where = { AND: [{ tenantId }, args.where as Record<string, unknown>] } as unknown as typeof args.where;
+                args.where = { AND: [tenantWhere(tenantId, model), args.where as Record<string, unknown>] } as unknown as typeof args.where;
               } else {
-                args.where = { ...args.where, tenantId };
+                args.where = { ...args.where, ...tenantWhere(tenantId, model) };
               }
             }
           }
@@ -28,29 +35,40 @@ function createPrismaClient() {
             const tenantId = tenantStore.getStore();
             if (tenantId) {
               if (args.where && typeof args.where === "object" && "OR" in (args.where as Record<string, unknown>)) {
-                args.where = { AND: [{ tenantId }, args.where as Record<string, unknown>] } as unknown as typeof args.where;
+                args.where = { AND: [tenantWhere(tenantId, model), args.where as Record<string, unknown>] } as unknown as typeof args.where;
               } else {
-                args.where = { ...args.where, tenantId };
+                args.where = { ...args.where, ...tenantWhere(tenantId, model) };
               }
             }
           }
           return query(args);
         },
-        async findUnique({ model, args, query }) {
-          // Jangan inject tenantId ke findUnique — bukan unique constraint, gunakan findFirst di service layer
-          return query(args);
-        },
-        async findUniqueOrThrow({ model, args, query }) {
-          return query(args);
-        },
+         async findUnique({ model, args, query }) {
+           if (TENANT_SCOPED.has(model)) {
+             const tenantId = tenantStore.getStore();
+             if (tenantId && typeof args.where === "object" && args.where && !GLOBAL_NULLABLE.has(model)) {
+               args.where = { ...args.where, tenantId };
+             }
+           }
+           return query(args);
+         },
+         async findUniqueOrThrow({ model, args, query }) {
+           if (TENANT_SCOPED.has(model)) {
+             const tenantId = tenantStore.getStore();
+             if (tenantId && typeof args.where === "object" && args.where && !GLOBAL_NULLABLE.has(model)) {
+               args.where = { ...args.where, tenantId };
+             }
+           }
+           return query(args);
+         },
         async count({ model, args, query }) {
           if (TENANT_SCOPED.has(model)) {
             const tenantId = tenantStore.getStore();
             if (tenantId) {
               if (args.where && typeof args.where === "object" && "OR" in (args.where as Record<string, unknown>)) {
-                args.where = { AND: [{ tenantId }, args.where as Record<string, unknown>] } as unknown as typeof args.where;
+                args.where = { AND: [tenantWhere(tenantId, model), args.where as Record<string, unknown>] } as unknown as typeof args.where;
               } else {
-                args.where = { ...args.where, tenantId };
+                args.where = { ...args.where, ...tenantWhere(tenantId, model) };
               }
             }
           }

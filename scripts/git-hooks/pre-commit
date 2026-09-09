@@ -1,0 +1,10 @@
+#!/bin/sh
+# psikotest — pre-commit hook
+# Blokir .env bocor + deteksi secret pattern.
+# Bypass darurat: git commit --no-verify (HINDARI kecuali sangat urgent)
+node scripts/security-check.mjs || {
+  echo ""
+  echo "[pre-commit] DITOLAK — perbaiki error di atas."
+  echo "  (bypass darurat: git commit --no-verify)"
+  exit 1
+}
