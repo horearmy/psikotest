@@ -18,12 +18,12 @@ export async function sendEmail(opts: EmailOpts): Promise<boolean> {
     });
     if (!res.ok) {
       const txt = await res.text();
-      console.error("Resend failed", res.status, txt.slice(0, 200));
+      if (DEBUG) console.error("Resend failed", res.status, txt.slice(0, 200));
       return false;
     }
     return true;
   } catch (e) {
-    console.error("sendEmail error", e instanceof Error ? e.message : "unknown");
+    if (DEBUG) console.error("sendEmail error", e instanceof Error ? e.message : "unknown");
     return false;
   }
 }
@@ -34,28 +34,38 @@ function maskEmail(email: string): string {
   return `${user?.slice(0, 2) ?? ""}***@${domain}`;
 }
 
+function escapeHtml(str: string): string {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 export function verificationEmailTemplate(tenantName: string, plan: string, status: string, reason?: string) {
+  const safeName = escapeHtml(tenantName);
+  const safePlan = escapeHtml(plan);
+  const safeReason = reason ? escapeHtml(reason) : "-";
   if (status === "PENDING") {
     return {
-      subject: `Pendaftaran ${plan} menunggu verifikasi — ${tenantName}`,
-      html: `<p>Halo ${tenantName},</p><p>Pendaftaran plan <b>${plan}</b> Anda sedang menunggu verifikasi superadmin. FREE 45 soal trial sudah aktif, PRO/ENTERPRISE akan aktif setelah disetujui.</p><p>Terima kasih.</p>`,
+      subject: `Pendaftaran ${safePlan} menunggu verifikasi — ${safeName}`,
+      html: `<p>Halo ${safeName},</p><p>Pendaftaran plan <b>${safePlan}</b> Anda sedang menunggu verifikasi superadmin. FREE 45 soal trial sudah aktif, PRO/ENTERPRISE akan aktif setelah disetujui.</p><p>Terima kasih.</p>`,
     };
   }
   if (status === "ACTIVE") {
     return {
-      subject: `Akun ${plan} disetujui — ${tenantName} aktif`,
-      html: `<p>Selamat! Akun <b>${tenantName}</b> plan <b>${plan}</b> telah disetujui. Anda kini dapat mengakses 176 soal penuh IST + semua asesmen.</p>`,
+      subject: `Akun ${safePlan} disetujui — ${safeName} aktif`,
+      html: `<p>Selamat! Akun <b>${safeName}</b> plan <b>${safePlan}</b> telah disetujui. Anda kini dapat mengakses 176 soal penuh IST + semua asesmen.</p>`,
     };
   }
   return {
-    subject: `Pendaftaran ${plan} ditolak — ${tenantName}`,
-    html: `<p>Mohon maaf, pendaftaran <b>${tenantName}</b> plan <b>${plan}</b> ditolak.</p><p>Alasan: ${reason ?? "-"}</p>`,
+    subject: `Pendaftaran ${safePlan} ditolak — ${safeName}`,
+    html: `<p>Mohon maaf, pendaftaran <b>${safeName}</b> plan <b>${safePlan}</b> ditolak.</p><p>Alasan: ${safeReason}</p>`,
   };
 }
 
 export function superadminNotifyTemplate(tenantName: string, plan: string, billingEmail?: string | null) {
+  const safeName = escapeHtml(tenantName);
+  const safePlan = escapeHtml(plan);
+  const safeEmail = billingEmail ? escapeHtml(billingEmail) : "";
   return {
-    subject: `Pendaftar baru perlu verifikasi — ${tenantName} (${plan})`,
-    html: `<p>Ada pendaftar baru <b>${tenantName}</b> plan <b>${plan}</b> ${billingEmail ? `(${billingEmail})` : ""} menunggu verifikasi di <a href="/superadmin/verifications">/superadmin/verifications</a>.</p>`,
+    subject: `Pendaftar baru perlu verifikasi — ${safeName} (${safePlan})`,
+    html: `<p>Ada pendaftar baru <b>${safeName}</b> plan <b>${safePlan}</b> ${safeEmail ? `(${safeEmail})` : ""} menunggu verifikasi di <a href="/superadmin/verifications">/superadmin/verifications</a>.</p>`,
   };
 }

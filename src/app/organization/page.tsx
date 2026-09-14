@@ -17,33 +17,33 @@ export default async function OrganizationPage() {
   return (
     <DashboardShell name={session.name} role={session.role} username={session.username}>
       <div className="w-full space-y-6">
-        <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white sm:p-8">
+        <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-green-950 via-emerald-950 to-teal-950 p-6 text-white sm:p-8">
           <div className="absolute -right-10 -top-10 h-[240px] w-[240px] rounded-full bg-white/10 blur-3xl" />
           <h1 className="text-2xl font-bold tracking-tight">Tenant {tenant?.name ?? "—"} — Enterprise</h1>
-          <p className="mt-1 text-sm text-violet-200">Kelola anggota, API key, dan plan — self-service untuk ADMIN • {tenant?.slug ?? "-"} • Plan {tenant?.plan ?? "-"}</p>
+          <p className="mt-1 text-sm text-green-200">Kelola anggota, API key, dan plan — self-service untuk ADMIN • {tenant?.slug ?? "-"} • Plan {tenant?.plan ?? "-"}</p>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
             <span className="rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">● {tenant?.active ? "Aktif" : "Nonaktif"}</span>
-            <span className="rounded-full bg-white px-2.5 py-1 font-medium text-violet-700">{tenant?.plan ?? "-"}</span>
+            <span className="rounded-full bg-white px-2.5 py-1 font-medium text-green-700">{tenant?.plan ?? "-"}</span>
             <span className="rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">{members.length} anggota • {apiKeys.length} API key</span>
           </div>
         </div>
 
         <div className="mt-6 grid gap-4 md:grid-cols-3">
-          <Card className="border-0 bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg">
+          <Card className="border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg">
             <CardContent className="p-5">
-              <div className="text-xs text-violet-200">Plan</div>
+              <div className="text-xs text-green-200">Plan</div>
               <div className="text-2xl font-bold">{tenant?.plan ?? "-"}</div>
-              <div className="text-xs text-violet-200">Upgrade via POST /api/v1/tenants/me</div>
+              <div className="text-xs text-green-200">Upgrade plan via superadmin billing</div>
             </CardContent>
           </Card>
-          <Card className="border-violet-100 shadow-sm">
+          <Card className="border-green-100 shadow-sm">
             <CardContent className="p-5">
               <div className="text-xs text-slate-500">Anggota</div>
               <div className="text-2xl font-bold">{members.length}</div>
               <div className="text-xs text-slate-500">Undang via email + role</div>
             </CardContent>
           </Card>
-          <Card className="border-blue-100 shadow-sm">
+          <Card className="border-teal-100 shadow-sm">
             <CardContent className="p-5">
               <div className="text-xs text-slate-500">API Keys</div>
               <div className="text-2xl font-bold">{apiKeys.length}</div>

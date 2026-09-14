@@ -1,32 +1,32 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8f7ff;
-  --foreground: #1e1b4b;
-  --brand: #6d28d9;
-  --brand-soft: #ede9fe;
-  --accent: #2563eb;
-  --accent-soft: #dbeafe;
-  --muted: #f5f3ff;
-  --ring: #6d28d9;
+  --background: #f3f9f6;
+  --foreground: #0f2019;
+  --brand: #047857;
+  --brand-soft: #d1fae5;
+  --accent: #0f766e;
+  --accent-soft: #ccfbf1;
+  --muted: #f0fdf4;
+  --ring: #047857;
   --radius: 1rem;
   /* Pauli chart semantic tokens — Sec 6 */
-  --chart-performance: #6d28d9;
+  --chart-performance: #047857;
   --chart-mean: #94a3b8;
-  --chart-trend: #2563eb;
+  --chart-trend: #0f766e;
   --chart-peak: #059669;
   --chart-low: #d97706;
-  --chart-grid: #ede9fe;
+  --chart-grid: #d1fae5;
   --chart-error: #dc2626;
   --chart-correction: #d97706;
-  --chart-speed: #2563eb;
+  --chart-speed: #0f766e;
   --chart-accuracy: #059669;
 }
 
 [data-theme="dark"] {
-  --chart-performance: #a78bfa;
+  --chart-performance: #34d399;
   --chart-mean: #64748b;
-  --chart-trend: #60a5fa;
+  --chart-trend: #2dd4bf;
   --chart-peak: #34d399;
   --chart-low: #fbbf24;
   --chart-grid: #334155;
@@ -46,6 +46,8 @@
   --color-accent: var(--accent);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.06);
+  --shadow-card-hover: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.05);
 }
 
 * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
@@ -55,4 +57,4 @@ body {
   font-feature-settings: "ss01" 1, "cv01" 1;
   min-height: 100vh;
 }
-::selection { background: #6d28d9; color: white; }
+::selection { background: #047857; color: white; }

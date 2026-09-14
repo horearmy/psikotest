@@ -8,8 +8,8 @@ const prisma = new PrismaClient();
 async function main() {
   const tenant = await prisma.tenant.upsert({
     where: { slug: "demo" },
-    update: {},
-    create: { name: "Demo Organization", slug: "demo", plan: "FREE" },
+    update: { limits: { trial: true, istMaxQuestions: 45, maxUsers: 3, maxSessions: 20 } as unknown as never },
+    create: { name: "Demo Organization", slug: "demo", plan: "FREE", limits: { trial: true, istMaxQuestions: 45, maxUsers: 3, maxSessions: 20 } as unknown as never },
   });
 
   const categories = [

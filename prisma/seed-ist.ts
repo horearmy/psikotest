@@ -52,19 +52,47 @@ async function main() {
   // Ensure 9 sections
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i];
+    const isME = g.code === "ME";
     await prisma.assessmentSection.upsert({
       where: { versionId_sequence: { versionId: version.id, sequence: i + 1 } },
-      update: {},
+      update: isME
+        ? {
+            // Update ME petunjuk jika sudah ada tapi kosong (jangan overwrite jika sudah diisi superadmin)
+            timeLimitSeconds: 540,
+          }
+        : {},
       create: {
         versionId: version.id,
         name: `${g.code} — ${g.name}`,
         description: `${g.count} items, type ${g.type}, scoring ${g.scoring}`,
         sequence: i + 1,
-        timeLimitSeconds: null,
+        timeLimitSeconds: isME ? 540 : null,
         navigationPolicy: "FREE",
         randomizeQuestions: false,
+        instructions: isME
+          ? `ME — Merkaufgaben (Daya Ingat) — 9 menit total (3 menit hafalan + 6 menit menjawab)\n\nHafalkan 30 kata dalam 5 kelompok yang ditampilkan pada gambar petunjuk. DILARANG mencatat apapun. Setelah 3 menit, gambar akan hilang dan Anda menjawab 20 soal berdasarkan hafalan. Gambar petunjuk hanya tampil sekali di awal seksi ini.`
+          : undefined,
+        examples: isME
+          ? ({ petunjukImageUrl: "/images/ist-me-petunjuk.svg", memorizationSeconds: 180, questionSeconds: 360 } as unknown as never)
+          : undefined,
       },
     });
+    // Jika ME sudah ada, pastikan instructions/examples terisi bila masih kosong
+    if (isME) {
+      const existing = await prisma.assessmentSection.findUnique({
+        where: { versionId_sequence: { versionId: version.id, sequence: i + 1 } },
+      });
+      if (existing && !existing.instructions) {
+        await prisma.assessmentSection.update({
+          where: { id: existing.id },
+          data: {
+            instructions: `ME — Merkaufgaben (Daya Ingat) — 9 menit total (3 menit hafalan + 6 menit menjawab)\n\nHafalkan 30 kata dalam 5 kelompok yang ditampilkan pada gambar petunjuk. DILARANG mencatat apapun. Setelah 3 menit, gambar akan hilang dan Anda menjawab 20 soal berdasarkan hafalan. Gambar petunjuk hanya tampil sekali di awal seksi ini.`,
+            examples: { petunjukImageUrl: "/images/ist-me-petunjuk.svg", memorizationSeconds: 180, questionSeconds: 360 } as unknown as never,
+            timeLimitSeconds: 540,
+          },
+        });
+      }
+    }
   }
 
   const sections = await prisma.assessmentSection.findMany({ where: { versionId: version.id }, orderBy: { sequence: "asc" } });

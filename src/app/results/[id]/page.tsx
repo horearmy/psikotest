@@ -15,6 +15,9 @@ import { AssessmentMetadata } from "@/components/result/assessment-metadata";
 import { ShareResult } from "@/components/result/share-result";
 import { EPPSAnswerSheet } from "@/components/assessment/epps/EPPSAnswerSheet";
 import { EPPSReport } from "@/components/assessment/epps/EPPSReport";
+import { ISTProfessionalReport } from "@/components/assessment/ist/ISTProfessionalReport";
+import { DownloadPdfButton } from "@/components/result/download-pdf-button";
+import { isTrialTenant } from "@/lib/tenant-limits";
 
 export default async function ResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -32,17 +35,100 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
   const isTenantAdmin = session.role === "ADMIN" && result?.session?.tenantId === session.tenantId;
   if (!result || (result.userId !== session.id && !isSuperAdmin && !isTenantAdmin)) redirect("/dashboard");
   const tenant = session.tenantId ? await prisma.tenant.findUnique({ where: { id: session.tenantId } }) : null;
-  const isFreeEpps = (tenant?.plan === "FREE" || (tenant?.limits as unknown as { trial?: boolean })?.trial) && result.assessmentVersion.assessment.code === "EPPS";
+  const isTrial = isTrialTenant(tenant);
+  const isFree = tenant?.plan === "FREE" || isTrial;
+  const isFreeEpps = isFree && result.assessmentVersion.assessment.code === "EPPS";
+  const isFreeIstTrial = isFree && result.assessmentVersion.assessment.code === "IST_AMTHAUER" && (result.assessmentVersion.version === "1.0-trial" || result.session.assessmentVersion.version === "1.0-trial");
   if (isFreeEpps) {
     return (
-      <div className="flex min-h-screen flex-col bg-[#f8f7ff]">
+      <div className="flex min-h-screen flex-col bg-[#f3f9f6]">
         <SiteHeader />
         <main className="mx-auto flex w-full max-w-2xl flex-1 items-center justify-center px-4 py-12">
           <div className="rounded-3xl border border-amber-200 bg-white p-8 text-center shadow">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-600">🔒</div>
             <h1 className="mt-4 text-xl font-bold">Laporan EPPS Terkunci</h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">Akun FREE dapat mengerjakan 225 soal EPPS, tetapi laporan lengkap 15 skala + persentil + interpretasi hanya untuk tenant terdaftar (PRO/ENTERPRISE). Upgrade untuk membuka laporan.</p>
-            <a href="/pricing" className="mt-4 inline-flex rounded-full bg-violet-600 px-6 py-2 text-sm font-medium text-white">Upgrade ke PRO</a>
+            <a href="/pricing" className="mt-4 inline-flex rounded-full bg-green-600 px-6 py-2 text-sm font-medium text-white">Upgrade ke PRO</a>
+          </div>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
+  if (isFreeIstTrial) {
+    const trialScore = result.rawScore ?? 0;
+    const trialMax = 45;
+    const trialPercent = Math.round((trialScore / trialMax) * 100);
+    return (
+      <div className="flex min-h-screen flex-col bg-[#f3f9f6]">
+        <SiteHeader />
+        <main className="w-full flex-1 px-4 py-6 sm:px-6">
+          <div className="mx-auto w-full max-w-4xl">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-medium text-amber-800"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-500 text-white">!</span> Mode Trial — Laporan Terbatas</div>
+              <a href="/pricing" className="rounded-full bg-green-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-green-700">Upgrade ke PRO untuk laporan lengkap →</a>
+            </div>
+
+            <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+              <div className="space-y-4">
+                <Card className="rounded-2xl border-green-200">
+                  <CardContent className="p-6 text-center">
+                    <div className="text-xs font-semibold tracking-widest text-green-600">SKOR TRIAL (45 soal)</div>
+                    <div className="mt-1 text-4xl font-black tracking-tight">{trialScore} <span className="text-lg font-normal text-slate-400">/ {trialMax}</span></div>
+                    <div className="mt-1 text-sm font-medium text-slate-600">{result.classification ?? "Selesai"} • {trialPercent}%</div>
+                    <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100"><div className="h-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-700" style={{ width: `${trialPercent}%` }} /></div>
+                    <div className="mt-2 text-xs text-slate-500">45 soal trial (5 per subtes) • Hasil trial tetap valid sebagai preview, bukan diagnosis</div>
+                  </CardContent>
+                </Card>
+
+                <Card className="rounded-2xl">
+                  <CardContent className="p-4">
+                    <div className="text-sm font-semibold">Ringkasan Trial</div>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-600">Kamu telah menyelesaikan 45 soal trial IST. Skor di atas adalah preview terbatas. Laporan lengkap 176 soal (9 subtes penuh), profil SW, dan interpretasi detail hanya untuk tenant PRO/ENTERPRISE.</p>
+                    <div className="mt-3 rounded-xl bg-green-50 p-3 text-xs leading-relaxed text-green-700 border border-green-200">
+                      Jika ingin laporan lengkap 176 soal + histori + verifiable hash, silakan berlangganan paket PRO.
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <div className="relative overflow-hidden rounded-2xl border border-green-100 bg-white p-6">
+                  <div className="absolute inset-0 bg-white/70 backdrop-blur-sm flex items-center justify-center p-6">
+                    <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center shadow-lg max-w-sm">
+                      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 text-amber-600">🔒</div>
+                      <div className="mt-2 text-sm font-bold">Laporan Lengkap Terkunci</div>
+                      <div className="mt-1 text-xs leading-relaxed text-slate-600">Profil SW, grafik 9 subtes, interpretasi, dan rekomendasi hanya untuk PRO. Trial hanya menampilkan skor ringkas.</div>
+                      <a href="/pricing" className="mt-3 inline-flex rounded-full bg-green-600 px-5 py-2 text-xs font-semibold text-white">Berlangganan PRO →</a>
+                    </div>
+                  </div>
+                  <div className="opacity-30 blur-[2px] pointer-events-none">
+                    <h3 className="font-semibold">Profil Lengkap (Preview Terkunci)</h3>
+                    <div className="mt-3 h-32 rounded-xl bg-slate-100" />
+                    <div className="mt-3 h-20 rounded-xl bg-slate-100" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <Card className="rounded-2xl">
+                  <CardContent className="p-4 text-center">
+                    <div className="text-xs font-semibold tracking-widest text-green-600">TRIAL INFO</div>
+                    <div className="mt-2 text-sm font-medium">{result.assessmentVersion.assessment.name}</div>
+                    <div className="text-xs text-slate-500">Versi: {result.assessmentVersion.version} • 45 soal</div>
+                    <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-left">
+                      <div>Peserta: <b>{session.name}</b></div>
+                      <div>ID: <span className="font-mono">PST-TRIAL-{result.id.slice(0, 8).toUpperCase()}</span></div>
+                      <div>Tanggal: {new Date(result.generatedAt).toLocaleDateString("id-ID")}</div>
+                    </div>
+                    <a href="/pricing" className="mt-3 inline-flex w-full justify-center rounded-full bg-green-600 px-4 py-2 text-xs font-semibold text-white">Ingin lengkap? Berlangganan</a>
+                  </CardContent>
+                </Card>
+                <Card className="rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-700 p-4 text-white">
+                  <div className="text-sm font-bold">Upgrade ke PRO</div>
+                  <div className="mt-1 text-xs text-green-100">Buka 176 soal penuh, 9 subtes, SW 100±10, dan laporan verifiable dengan hash QR.</div>
+                  <a href="/pricing" className="mt-3 inline-flex rounded-full bg-white px-4 py-1.5 text-xs font-bold text-green-700">Lihat Paket →</a>
+                </Card>
+              </div>
+            </div>
           </div>
         </main>
         <SiteFooter />
@@ -65,16 +151,40 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
     const consistency = (result.metadata as unknown as { epps?: { consistency?: number; validity?: string } })?.epps;
     const eppsScales = scales.length ? scales : ["ACH","DEF","ORD","EXH","AUT","AFF","INT","SUC","DOM","ABA","NUR","CHG","END","HET","AGG"].map((c) => ({ code: c, name: c, raw: null, percentile: null, category: null, r: eppsMeta?.r?.[c] ?? null, c: eppsMeta?.c?.[c] ?? null, profile: eppsMeta?.profile?.[c] as "+" | "-" | "0" | null ?? null }));
     return (
-      <div className="flex min-h-screen flex-col bg-[#f8f7ff]">
+      <div className="flex min-h-screen flex-col bg-[#f3f9f6]">
         <SiteHeader />
         <main className="w-full flex-1 px-4 py-6 sm:px-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-xl font-bold">Laporan EPPS — 225 Item</h1>
-            <span className="rounded-full bg-violet-600 px-3 py-1 text-xs text-white">{result.assessmentVersion.assessment.name} • {validityText(consistency)}</span>
+            <span className="rounded-full bg-green-600 px-3 py-1 text-xs text-white">{result.assessmentVersion.assessment.name} • {validityText(consistency)}</span>
           </div>
           <EPPSAnswerSheet answers={eppsAnswers} participant={{ name: session.name, testDate: new Date(result.generatedAt).toLocaleDateString("id-ID"), testId: result.id }} />
           <div className="mt-6">
             <EPPSReport participant={{ name: session.name, testDate: new Date(result.generatedAt).toLocaleDateString("id-ID"), testId: result.id }} instrument={{ name: result.assessmentVersion.assessment.name, version: result.assessmentVersion.version, scoringKeyVersion: (result.methodologySnapshot as { scoringVersion?: string })?.scoringVersion, normVersion: (result.methodologySnapshot as { normVersion?: string })?.normVersion }} consistency={consistency ? { score: consistency.consistency ?? null, status: consistency.validity ?? "pending", pairsChecked: 15 } : undefined} scales={eppsScales} total={eppsScales.reduce((a, s) => a + (s.raw ?? 0), 0)} />
+          </div>
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
+  const isIST = result.assessmentVersion.assessment.code === "IST_AMTHAUER" || result.assessmentVersion.assessment.code === "IST";
+  if (isIST) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[#f3f9f6]">
+        <SiteHeader />
+        <main className="w-full flex-1 px-4 py-6 sm:px-6">
+          <div className="mx-auto w-full max-w-5xl">
+            <ISTProfessionalReport
+              result={result as never}
+              dimensions={result.dimensions as never}
+              session={result.session as never}
+              participant={{ name: session.name, id: `PST-${result.id.slice(0, 8).toUpperCase()}` }}
+              assessment={{ name: result.assessmentVersion.assessment.name, code: result.assessmentVersion.assessment.code, version: result.assessmentVersion.version }}
+            />
+            <div className="mt-6 flex justify-center gap-2">
+              <DownloadPdfButton resultId={result.id} label="Unduh PDF Profesional" className="px-6 py-2" />
+              <a href="/dashboard" className="rounded-full border bg-white px-6 py-2 text-sm">Kembali ke Dashboard</a>
+            </div>
           </div>
         </main>
         <SiteFooter />
@@ -86,14 +196,14 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
   const recommendations = result.dimensions.flatMap((d) => getRecommendations(d.dimension.code, d.rawScore, d.category));
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8f7ff]">
+    <div className="flex min-h-screen flex-col bg-[#f3f9f6]">
       <SiteHeader />
       <main className="w-full flex-1 px-4 py-6 sm:px-6">
-        <div className="sticky top-[68px] z-10 -mx-4 mb-6 flex gap-2 overflow-x-auto border-b border-violet-100 bg-white/80 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-full sm:border sm:px-2">
-          <a href="#ringkasan" className="rounded-full bg-violet-600 px-3 py-1.5 text-xs font-medium text-white">Ringkasan</a>
-          <a href="#skor" className="rounded-full px-3 py-1.5 text-xs hover:bg-violet-50">Skor</a>
-          <a href="#analisis" className="rounded-full px-3 py-1.5 text-xs hover:bg-violet-50">Analisis</a>
-          <a href="#rekomendasi" className="rounded-full px-3 py-1.5 text-xs hover:bg-violet-50">Rekomendasi</a>
+        <div className="sticky top-[68px] z-10 -mx-4 mb-6 flex gap-2 overflow-x-auto border-b border-green-100 bg-white/80 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-full sm:border sm:px-2">
+          <a href="#ringkasan" className="rounded-full bg-green-600 px-3 py-1.5 text-xs font-medium text-white">Ringkasan</a>
+          <a href="#skor" className="rounded-full px-3 py-1.5 text-xs hover:bg-green-50">Skor</a>
+          <a href="#analisis" className="rounded-full px-3 py-1.5 text-xs hover:bg-green-50">Analisis</a>
+          <a href="#rekomendasi" className="rounded-full px-3 py-1.5 text-xs hover:bg-green-50">Rekomendasi</a>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
@@ -102,19 +212,19 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
 
             <div className="grid gap-4 sm:grid-cols-2">
               <ShareResult resultId={result.id} title={`${result.assessmentVersion.assessment.name} — ${result.classification ?? ""}`} />
-              <div className="rounded-2xl border border-violet-100 bg-white p-4 text-center">
-                <div className="text-xs font-semibold tracking-widest text-violet-600">STANDARD SCORE</div>
+              <div className="rounded-2xl border border-green-100 bg-white p-4 text-center">
+                <div className="text-xs font-semibold tracking-widest text-green-600">STANDARD SCORE</div>
                 <div className="mt-1 text-2xl font-bold">{result.standardScore ?? "-"}</div>
                 <div className="text-xs text-slate-500">Percentile {result.percentile ?? "-"}</div>
               </div>
             </div>
 
-            <section id="ringkasan" className="rounded-2xl border border-violet-100 bg-white p-6">
+            <section id="ringkasan" className="rounded-2xl border border-green-100 bg-white p-6">
               <h2 className="text-lg font-semibold">Ringkasan</h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">{explainResult(result.rawScore ?? 0, result.classification)} {result.dimensions[0]?.interpretation ?? ""}</p>
             </section>
 
-            <section id="skor" className="rounded-2xl border border-violet-100 bg-white p-6">
+            <section id="skor" className="rounded-2xl border border-green-100 bg-white p-6">
               <h2 className="text-lg font-semibold">Profil Kemampuan</h2>
               <div className="mt-4">
                 <ScoreChart data={result.dimensions.map((d) => ({ label: `${d.dimension.name} (${d.dimension.code})`, value: d.rawScore, max: 5 }))} />
@@ -130,10 +240,12 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
               <RecommendationCard items={recommendations} />
             </section>
 
-            <div className="rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 p-6 text-white">
+            <div className="rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-700 p-6 text-white">
               <h3 className="font-semibold">Ingin memahami lebih mendalam?</h3>
-              <p className="mt-1 text-sm text-violet-100">Lihat laporan lengkap dengan methodology snapshot & validitas.</p>
-              <a href={`/api/v1/results/${result.id}/export`} className="mt-3 inline-flex rounded-full bg-white px-4 py-2 text-sm font-medium text-violet-700">Lihat Laporan Lengkap</a>
+              <p className="mt-1 text-sm text-green-100">Lihat laporan lengkap dengan methodology snapshot & validitas.</p>
+              <div className="mt-3">
+                <DownloadPdfButton resultId={result.id} label="Lihat Laporan Lengkap" variant="outline" className="bg-white text-green-700 hover:bg-green-50" />
+              </div>
             </div>
           </div>
 

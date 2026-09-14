@@ -14,12 +14,16 @@ export const PATCH = requireAuth("SUPER_ADMIN")(async (req, session, params) => 
   if (typeof active === "boolean") { data.active = active; data.status = active ? "ACTIVE" : "SUSPENDED"; }
   if (status) data.status = status;
   if (plan && ["FREE", "PRO", "ENTERPRISE"].includes(plan)) {
+    if (plan === "FREE" && tenant.plan !== "FREE") {
+      const userCount = await prisma.user.count({ where: { tenantId: id } });
+      if (userCount > 25) return NextResponse.json({ error: `Downgrade ke FREE ditolak — tenant punya ${userCount} user (batas FREE 3/25). Kurangi anggota dulu.` }, { status: 400 });
+    }
     data.plan = plan;
     data.status = "ACTIVE";
     data.active = true;
-    // FREE trial 45, PRO/ENTERPRISE buka penuh
-    if (plan === "FREE") data.limits = { trial: true, istMaxQuestions: 45 } as unknown as never;
-    else data.limits = null as unknown as never;
+    if (plan === "FREE") data.limits = { trial: true, istMaxQuestions: 45, maxUsers: 3, maxSessions: 20 } as unknown as never;
+    else if (plan === "PRO") data.limits = { trial: false, maxUsers: 25, maxSessions: 500, retentionDays: 365 } as unknown as never;
+    else if (plan === "ENTERPRISE") data.limits = { trial: false, maxUsers: 100, maxSessions: 2000, retentionDays: 730 } as unknown as never;
     data.planUpdatedAt = new Date();
   }
   const updated = await prisma.tenant.update({ where: { id }, data });

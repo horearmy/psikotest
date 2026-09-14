@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/api-guard";
 
-export const POST = requireAuth("SUPER_ADMIN")(async () => {
+export const POST = requireAuth("SUPER_ADMIN", "ADMIN")(async (_req, _session) => {
+  // Allow both SUPER_ADMIN and impersonated ADMIN (who has impersonate cookie) to exit
+  // Real SUPER_ADMIN check is via original token; impersonated ADMIN still needs to exit
   await Promise.resolve();
   const res = NextResponse.json({ success: true });
   res.cookies.set("impersonate", "", { path: "/", maxAge: 0 });

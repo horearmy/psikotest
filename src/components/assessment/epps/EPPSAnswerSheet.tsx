@@ -19,9 +19,9 @@ export function EPPSAnswerSheet({
   return (
     <div className="space-y-4">
       <Card className="overflow-hidden">
-        <div className="bg-gradient-to-r from-violet-700 to-indigo-600 px-4 py-3 text-white">
+        <div className="bg-gradient-to-r from-emerald-700 to-teal-700 px-4 py-3 text-white">
           <div className="text-sm font-bold tracking-wide">EDWARD&#39;S PERSONAL PREFERENCE SCHEDULE</div>
-          <div className="text-xs text-violet-100">Lembar Jawaban Digital — 225 Item</div>
+          <div className="text-xs text-green-100">Lembar Jawaban Digital — 225 Item</div>
         </div>
         <CardContent className="p-4">
           <div className="grid gap-3 text-xs sm:grid-cols-5">
@@ -37,7 +37,7 @@ export function EPPSAnswerSheet({
 
       {blocks.map((b) => (
         <Card key={b.title} className="overflow-hidden">
-          <CardHeader className="bg-violet-50 py-2">
+          <CardHeader className="bg-green-50 py-2">
             <CardTitle className="text-sm">
               {b.title} <span className="font-normal text-slate-500">— {b.range[0]} s.d. {b.range[1]}</span>
             </CardTitle>
@@ -52,8 +52,8 @@ export function EPPSAnswerSheet({
                   <div key={no} className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 text-[11px] ${isAnswered ? "bg-white" : "bg-amber-50 border-amber-200"}`}>
                     <span className="font-mono text-[10px] text-slate-500">{no}</span>
                     <div className="flex gap-1">
-                      <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-bold ${sel === "A" ? "bg-violet-600 text-white border-violet-600" : "bg-white border-slate-200 text-slate-600"}`}>A</span>
-                      <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-bold ${sel === "B" ? "bg-violet-600 text-white border-violet-600" : "bg-white border-slate-200 text-slate-600"}`}>B</span>
+                      <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-bold ${sel === "A" ? "bg-green-600 text-white border-green-600" : "bg-white border-slate-200 text-slate-600"}`}>A</span>
+                      <span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[10px] font-bold ${sel === "B" ? "bg-green-600 text-white border-green-600" : "bg-white border-slate-200 text-slate-600"}`}>B</span>
                     </div>
                     {!isAnswered && <span className="text-[9px] text-amber-600">kosong</span>}
                   </div>

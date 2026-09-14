@@ -23,9 +23,9 @@ export type SessionUser = {
   tenantId: string | null;
 };
 
-export async function signToken(user: SessionUser): Promise<string> {
+export async function signToken(user: SessionUser, opts?: { expiresIn?: string; audience?: string }): Promise<string> {
   const jti = crypto.randomUUID();
-  return new SignJWT({
+  const builder = new SignJWT({
     id: user.id,
     name: user.name,
     username: user.username,
@@ -35,8 +35,13 @@ export async function signToken(user: SessionUser): Promise<string> {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setJti(jti)
-    .setExpirationTime("12h")
-    .sign(secret);
+    .setExpirationTime(opts?.expiresIn ?? "1h");
+  if (opts?.audience) builder.setAudience(opts.audience);
+  return builder.sign(secret);
+}
+
+export async function signImpersonateToken(user: SessionUser): Promise<string> {
+  return signToken(user, { expiresIn: "15m", audience: "impersonate" });
 }
 
 export async function getSession(): Promise<SessionUser | null> {

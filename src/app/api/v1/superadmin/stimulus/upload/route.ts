@@ -12,10 +12,10 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req) => {
   if (file.size > 5 * 1024 * 1024) return NextResponse.json({ error: "max 5MB" }, { status: 400 });
 
   const bytes = Buffer.from(await file.arrayBuffer());
-  // magic bytes check
+  // magic bytes check — PNG (89 50 4E 47), JPEG (FF D8 FF), WEBP (RIFF....WEBP at 8)
   const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
   const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  const isWebp = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+  const isWebp = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes.length >= 12 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
   if (!isPng && !isJpeg && !isWebp) return NextResponse.json({ error: "file bukan gambar valid" }, { status: 400 });
 
   const extMap: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" };

@@ -123,7 +123,6 @@ export function analyzePauli(input: AnalyzePauliInput): PauliAnalysis {
   const meanAbsoluteChange = deltas.length ? sum(deltas.map((d) => Math.abs(d))) / deltas.length : null;
 
   const firstPerformance = normalized.find((x) => x.intervalNumber === 1)?.performance ?? null;
-  void normalized.find((x) => x.intervalNumber === config.intervalCount)?.performance;
   const lastValid = validPerf.length ? validPerf[validPerf.length - 1] : null;
   const firstValid = validPerf.length ? validPerf[0] : null;
   const changeAbsolute = firstValid != null && lastValid != null ? lastValid - firstValid : null;
@@ -178,8 +177,8 @@ export function analyzePauli(input: AnalyzePauliInput): PauliAnalysis {
   const devValidCount = devDistances.filter((d) => typeof d === "number").length;
   const meanDeviationDistance = totalDeviationDistance != null && devValidCount > 0 ? totalDeviationDistance / devValidCount : null;
   const deviationRate = calcDeviationRate(devDistances, totalPerformance, profile);
-  // Kuadran Si Sec 12-13
-  const siQuadrants = calcSiQuadrants(devDistances.slice(0, 16), meanPerformance);
+  // Kuadran Si Sec 12-13 — interval 3-18 (16 titik) = index 2..17
+  const siQuadrants = calcSiQuadrants(devDistances.slice(2, 18), meanPerformance);
   const siCategory = categorizeSi(siQuadrants.total, profile);
 
   const initialResult = firstPerformance;
@@ -273,9 +272,13 @@ export function intervalsFromPerformances(
   performances: Array<number | null>,
   opts: { wrongs?: Array<number | null>; correcteds?: Array<number | null>; deviationDistances?: Array<number | null> } = {}
 ): PauliInterval[] {
+  const deviations = opts.deviationDistances ?? [];
+  // deviationDistances kontrak Sec 12-13: 16 titik = interval 3-18 (bukan 1-16)
+  const devOffsetFromInterval1 = deviations.length === 16 ? 2 : 0;
   return performances.map((p, idx) => {
     const n = idx + 1;
     const { startSecond, endSecond } = getIntervalTimeRange(n);
+    const devIdx = idx - devOffsetFromInterval1;
     return {
       intervalNumber: n,
       startSecond,
@@ -283,7 +286,7 @@ export function intervalsFromPerformances(
       performance: p,
       wrong: opts.wrongs?.[idx] ?? null,
       corrected: opts.correcteds?.[idx] ?? null,
-      deviationDistance: opts.deviationDistances?.[idx] ?? null,
+      deviationDistance: devIdx >= 0 && devIdx < deviations.length ? deviations[devIdx] ?? null : null,
     };
   });
 }

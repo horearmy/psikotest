@@ -236,14 +236,14 @@ loadedFromDb = true;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-      <div className="rounded-3xl bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 p-8 text-white shadow-xl">
+      <div className="rounded-3xl bg-gradient-to-br from-emerald-600 via-teal-600 to-green-700 p-8 text-white shadow-xl">
         <div className="flex flex-wrap items-center gap-2 text-xs tracking-widest">
           <span>CONFIDENTIAL • {config.testCode} {config.assessmentVersion} • {config.scoringVersion}{pedomanDoc ? ` • ${pedomanDoc.code}` : ""}</span>
           <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${statusColor}`}>{validation.status}</span>
           <span className={`rounded-full px-2 py-0.5 ${pedomanAvailable ? "bg-emerald-400 text-white" : "bg-white/20"}`}>{pedomanAvailable ? `NORM ${pedomanDoc?.version ?? "TERPADU"}` : "DESCRIPTIVE_ONLY"}</span>
         </div>
         <h1 className="mt-2 text-3xl font-bold">Laporan Hasil Tes Pauli</h1>
-        <p className="text-sm text-violet-100">60 menit • 20 interval × 3 menit • Pauligram reproducible • Audit trail</p>
+        <p className="text-sm text-green-100">60 menit • 20 interval × 3 menit • Pauligram reproducible • Audit trail</p>
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full bg-white/20 px-3 py-1">Tinggi: {tinggi ?? "-"}</span>
           <span className={`rounded-full px-3 py-1 ${hasTrench ? "bg-red-500" : "bg-white/20"}`}>Parit: {hasTrench ? `${metrics.missingIntervalCount} interval kosong` : "Tidak ada"}</span>
@@ -264,12 +264,12 @@ loadedFromDb = true;
 
       <div className="rounded-2xl border bg-white p-4">
         <div className="flex flex-wrap gap-2 text-xs">
-          <a href="#kpi" className="rounded-full bg-violet-600 px-3 py-1.5 text-white">KPI</a>
-          <a href="#kurva" className="rounded-full border px-3 py-1.5 hover:bg-violet-50">Kurva</a>
-          <a href="#interval" className="rounded-full border px-3 py-1.5 hover:bg-violet-50">20 Interval</a>
-          <a href="#analytics" className="rounded-full border px-3 py-1.5 hover:bg-violet-50">Analytics</a>
-          <a href="#pedoman" className="rounded-full border bg-violet-600 text-white px-3 py-1.5">Pedoman</a>
-          <a href="#patterns" className="rounded-full border px-3 py-1.5 hover:bg-violet-50">Stat</a>
+          <a href="#kpi" className="rounded-full bg-green-600 px-3 py-1.5 text-white">KPI</a>
+          <a href="#kurva" className="rounded-full border px-3 py-1.5 hover:bg-green-50">Kurva</a>
+          <a href="#interval" className="rounded-full border px-3 py-1.5 hover:bg-green-50">20 Interval</a>
+          <a href="#analytics" className="rounded-full border px-3 py-1.5 hover:bg-green-50">Analytics</a>
+          <a href="#pedoman" className="rounded-full border bg-green-600 text-white px-3 py-1.5">Pedoman</a>
+          <a href="#patterns" className="rounded-full border px-3 py-1.5 hover:bg-green-50">Stat</a>
         </div>
       </div>
 
@@ -344,7 +344,7 @@ loadedFromDb = true;
           <h4 className="text-sm font-semibold">Pola Grafik</h4>
           <div className="mt-2 flex flex-wrap gap-2">
             {patterns.map((p) => (
-              <span key={p.code} className="rounded-full bg-violet-600 px-3 py-1 text-xs font-medium text-white">
+              <span key={p.code} className="rounded-full bg-green-600 px-3 py-1 text-xs font-medium text-white">
                 {p.code}
               </span>
             ))}
@@ -420,9 +420,9 @@ loadedFromDb = true;
           </table>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-          <div className="rounded-xl bg-violet-50 p-2 text-center">Awal 1–5: {metrics.earlyMean?.toFixed(1) ?? "-"}</div>
-          <div className="rounded-xl bg-indigo-50 p-2 text-center">Tengah 6–15: {metrics.middleMean?.toFixed(1) ?? "-"}</div>
-          <div className="rounded-xl bg-blue-50 p-2 text-center">Akhir 16–20: {metrics.lateMean?.toFixed(1) ?? "-"}</div>
+          <div className="rounded-xl bg-green-50 p-2 text-center">Awal 1–5: {metrics.earlyMean?.toFixed(1) ?? "-"}</div>
+          <div className="rounded-xl bg-teal-50 p-2 text-center">Tengah 6–15: {metrics.middleMean?.toFixed(1) ?? "-"}</div>
+          <div className="rounded-xl bg-teal-50 p-2 text-center">Akhir 16–20: {metrics.lateMean?.toFixed(1) ?? "-"}</div>
         </div>
       </section>
 
@@ -540,10 +540,10 @@ loadedFromDb = true;
             { title: "Kepemimpinan & Taktis", jabatan: "Manajer Operasional, Project Leader", match: metrics.sigmaCategory === "Tinggi" && metrics.tiCategory === "Baik" && metrics.tpCategory === "Baik", hint: "Σ≥3000 + Ti 47-58 + Tp 16-18, membangun bertahap" },
             { title: "Sosial & Adaptif", jabatan: "Customer Service, Sales, Humas", match: metrics.haCategory === "Baik" && metrics.paCategory === "Baik" && metrics.siCategory === "Baik", hint: "Ha≥180 + Pa<10 + Si terkendali + tidak fluktuasi ekstrem" },
           ].map((p) => (
-            <div key={p.title} className={`rounded-xl border p-3 ${p.match ? "bg-violet-600 text-white border-violet-600" : "bg-white"}`}>
+            <div key={p.title} className={`rounded-xl border p-3 ${p.match ? "bg-green-600 text-white border-green-600" : "bg-white"}`}>
               <div className={`text-xs font-bold ${p.match ? "text-white" : "text-slate-900"}`}>{p.title} {p.match && "✓"}</div>
-              <div className={`mt-1 text-[11px] ${p.match ? "text-violet-100" : "text-slate-500"}`}>{p.jabatan}</div>
-              <div className={`mt-2 rounded bg-white/10 px-2 py-1 font-mono text-[10px] ${p.match ? "text-violet-50" : "text-slate-600 bg-slate-50"}`}>{p.hint}</div>
+              <div className={`mt-1 text-[11px] ${p.match ? "text-green-100" : "text-slate-500"}`}>{p.jabatan}</div>
+              <div className={`mt-2 rounded bg-white/10 px-2 py-1 font-mono text-[10px] ${p.match ? "text-green-50" : "text-slate-600 bg-slate-50"}`}>{p.hint}</div>
               <div className={`mt-1 text-[11px] font-semibold ${p.match ? "text-emerald-200" : "text-slate-400"}`}>{p.match ? "Cocok dengan data saat ini" : "Belum memenuhi kriteria"}</div>
             </div>
           ))}
@@ -572,7 +572,7 @@ loadedFromDb = true;
       <section id="pedoman" className="rounded-2xl border bg-white p-6">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold">Analisa Berbasis Pedoman Acuan</h2>
-          {pedomanDoc && <span className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-mono text-violet-700">{pedomanDoc.code} v{pedomanDoc.version}</span>}
+          {pedomanDoc && <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-mono text-green-700">{pedomanDoc.code} v{pedomanDoc.version}</span>}
         </div>
         <p className="mt-1 text-xs text-slate-500">
           Sumber: Buku Ajar Asesmen Minat dan Bakat (Nastiti & Laili 2020) — Sec 17 Pauli: 10 aspek disajikan 3 level Sec 4.3 (Data → Konstruk → Implikasi). Tanpa norma resmi → DESCRIPTIVE_ONLY, bahasa probabilistik Sec 4.2.
@@ -591,7 +591,7 @@ loadedFromDb = true;
                       {a.definition && <div className="mt-1 text-xs leading-relaxed text-slate-500">Aspek yang dinilai: {a.definition}</div>}
                       {a.formula && <div className="mt-1 rounded bg-slate-50 px-2 py-1 font-mono text-[11px] text-slate-600">Cara hitung: {a.formula}</div>}
                     </div>
-                    <div className="shrink-0 rounded-xl bg-violet-600 px-3 py-2 text-center text-white">
+                    <div className="shrink-0 rounded-xl bg-green-600 px-3 py-2 text-center text-white">
                       <div className="text-sm font-bold leading-none">{a.score != null ? a.score.toFixed(2) : "—"}</div>
                       <div className="text-[10px] opacity-90">{a.rawLabel}</div>
                     </div>
@@ -601,8 +601,8 @@ loadedFromDb = true;
                       <div className="font-semibold text-slate-700">Level 1 — Data</div>
                       <div className="text-slate-600">{a.level1}</div>
                     </div>
-                    <div className="rounded-xl bg-violet-50 p-2.5">
-                      <div className="font-semibold text-violet-700">Level 2 — Konstruk</div>
+                    <div className="rounded-xl bg-green-50 p-2.5">
+                      <div className="font-semibold text-green-700">Level 2 — Konstruk</div>
                       <div className="text-slate-700">{a.level2}</div>
                     </div>
                     {a.level3 && (
@@ -616,7 +616,7 @@ loadedFromDb = true;
               ))}
             </div>
             <div className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
-              <div className="rounded-xl bg-violet-50 p-3 leading-relaxed text-violet-800">
+              <div className="rounded-xl bg-green-50 p-3 leading-relaxed text-green-800">
                 <span className="font-semibold">Cara membaca:</span> Setiap kartu = 1 aspek Sec 17. Skor → Level 1 (data mentah) → Level 2 (apa yang diukur, probabilistik) → Level 3 (implikasi tugas, bukan diagnosis).
               </div>
               <div className="rounded-xl bg-amber-50 p-3 leading-relaxed text-amber-800">
@@ -624,7 +624,7 @@ loadedFromDb = true;
               </div>
             </div>
             <div className="mt-3">
-              <Link href="/api/v1/reference" className="text-xs font-medium text-violet-700 underline">
+              <Link href="/api/v1/reference" className="text-xs font-medium text-green-700 underline">
                 Lihat bank data lengkap → /api/v1/reference
               </Link>
             </div>
@@ -682,7 +682,7 @@ loadedFromDb = true;
         <h2 className="text-lg font-bold">Deskriptif — Bukan Diagnosis</h2>
         <p className="mt-1 text-xs text-slate-500">GRAPH → STATISTICAL PATTERN → DESCRIPTIVE ANALYSIS → NORM → PROFESSIONAL INTERPRETATION</p>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <Card className="border-violet-100">
+          <Card className="border-green-100">
             <CardHeader>
               <CardTitle className="text-sm">Energi / Produktivitas (ΣP {totalAttempt})</CardTitle>
             </CardHeader>
@@ -700,7 +700,7 @@ loadedFromDb = true;
             </CardHeader>
             <CardContent className="text-sm text-slate-600">Pembetulan {totalCorrections} — pisahkan dari kesalahan.</CardContent>
           </Card>
-          <Card className="border-blue-100">
+          <Card className="border-teal-100">
             <CardHeader>
               <CardTitle className="text-sm">Pengendalian (CV {cv.toFixed(1)}%)</CardTitle>
             </CardHeader>
@@ -750,7 +750,7 @@ loadedFromDb = true;
               <div className="grid gap-2">
                 {pedomanAnalyses.map((a) => (
                   <div key={`sum-${a.code}`} className="flex gap-3 rounded-xl border bg-white p-2.5">
-                    <div className="shrink-0 rounded-lg bg-violet-600 px-2.5 py-1.5 text-center text-white">
+                    <div className="shrink-0 rounded-lg bg-green-600 px-2.5 py-1.5 text-center text-white">
                       <div className="text-xs font-bold leading-none">{a.name}</div>
                       <div className="font-mono text-[10px]">{a.rawLabel}</div>
                     </div>
@@ -767,8 +767,8 @@ loadedFromDb = true;
           )}
 
           {/* Profil umum */}
-          <div className="rounded-xl bg-violet-50 p-3">
-            <div className="text-xs font-semibold text-violet-700">Profil Umum</div>
+          <div className="rounded-xl bg-green-50 p-3">
+            <div className="text-xs font-semibold text-green-700">Profil Umum</div>
             <p className="mt-1 text-xs leading-relaxed text-slate-700">
               Peserta menyelesaikan <span className="font-semibold">{totalAttempt.toLocaleString("id-ID")} pekerjaan</span> dalam 60 menit (rerata {meanOutput.toFixed(1)}/interval = {(meanOutput / 3).toFixed(1)}/menit). Grafik {vm.trend?.type === "POSITIVE" ? "cenderung naik" : vm.trend?.type === "NEGATIVE" ? "cenderung menurun" : "relatif datar"} (slope {metrics.slope?.toFixed(2) ?? "-"}), puncak di interval {metrics.peakPositions.join(", ") || "-"} dan lembah di {metrics.lowestPositions.join(",") || "-"}. Konsistensi {pengendalian.toLowerCase()} (CV {cv.toFixed(1)}%, SD {sd.toFixed(1)}), daya tahan {vitalitas.toLowerCase()} (endurance {enduranceIndex?.toFixed(1) ?? "-"}%).
               Ketelitian {ketelitian.toLowerCase()} (error {(totalWrong / Math.max(1, totalAttempt) * 100).toFixed(1)}%, {totalWrong} salah, {metrics.totalCorrected ?? 0} betulkan). Validasi {validation.status} — {validation.status === "VALID" ? "data lengkap" : `${metrics.completedIntervalCount}/20 interval`}.

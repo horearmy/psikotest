@@ -3,9 +3,10 @@ import { AsyncLocalStorage } from "async_hooks";
 
 const tenantStore = new AsyncLocalStorage<string | null>();
 
-const TENANT_SCOPED = new Set(["User", "Assessment", "AssessmentSession", "AuditLog", "Organization", "ApiKey"]);
+const TENANT_SCOPED = new Set(["User", "Assessment", "AssessmentSession", "AuditLog", "Organization", "ApiKey", "Order"]);
 // Assessment bisa punya tenantId=null (global superadmin) → visible untuk semua tenant
 // Model lain strict-match tenantId user
+// Note: Result/Answer/Report/HumanReviewTask tidak punya tenantId langsung — isolasi via session.tenantId, cek manual di route
 const GLOBAL_NULLABLE = new Set(["Assessment"]);
 
 function tenantWhere(tenantId: string, model: string): Record<string, unknown> {

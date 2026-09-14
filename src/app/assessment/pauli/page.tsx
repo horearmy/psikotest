@@ -16,10 +16,10 @@ export default async function PauliPage({ searchParams }: { searchParams?: Promi
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
-        <div className="rounded-3xl bg-gradient-to-br from-violet-600 to-indigo-600 p-8 text-white">
+        <div className="rounded-3xl bg-gradient-to-br from-emerald-600 to-teal-700 p-8 text-white">
           <div className="text-xs tracking-widest">DRAFT • PAULI</div>
           <h1 className="mt-2 text-3xl font-bold">Tes Pauli — Continuous Performance</h1>
-          <p className="mt-2 max-w-xl text-sm text-violet-100">Uji kecepatan, ketelitian, konsistensi, dan daya tahan via operasi penjumlahan berurutan. Full-screen, keypad besar, auto-submit.</p>
+          <p className="mt-2 max-w-xl text-sm text-green-100">Uji kecepatan, ketelitian, konsistensi, dan daya tahan via operasi penjumlahan berurutan. Full-screen, keypad besar, auto-submit.</p>
           <div className="mt-4 flex gap-2 text-xs">
             <span className="rounded-full bg-white/20 px-3 py-1">60 menit</span>
             <span className="rounded-full bg-white/20 px-3 py-1">20 interval × 3 menit</span>

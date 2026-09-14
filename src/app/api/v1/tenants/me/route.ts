@@ -17,13 +17,6 @@ export const PATCH = requireAuth("ADMIN")(async (req, session) => {
   return NextResponse.json(updated);
 });
 
-export const POST = requireAuth("ADMIN")(async (req, session) => {
-  // Upgrade plan: { plan: "PRO" | "ENTERPRISE" }
-  if (!session.tenantId) return NextResponse.json({ error: "No tenant" }, { status: 400 });
-  const { plan } = await req.json();
-  if (!["FREE", "PRO", "ENTERPRISE"].includes(plan)) return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
-  const updated = await prisma.tenant.update({ where: { id: session.tenantId }, data: { plan, planUpdatedAt: new Date() } });
-  await prisma.order.create({ data: { userId: session.id, amount: plan === "PRO" ? 99000 : 299000, status: "PENDING" } });
-  await logAudit(session, "TENANT_PLAN_UPGRADED", "TENANT", { newData: { plan } }, req as NextRequest);
-  return NextResponse.json(updated);
-});
+export const POST = requireAuth("ADMIN")(() =>
+  Promise.resolve(NextResponse.json({ error: "Upgrade plan harus melalui POST /api/v1/billing/checkout lalu disetujui Superadmin" }, { status: 400 }))
+);

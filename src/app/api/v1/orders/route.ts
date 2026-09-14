@@ -4,12 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, logAudit } from "@/lib/api-guard";
 
 export const POST = requireAuth()(async (req, session) => {
-  const { assessmentSlug, amount } = await req.json();
+  const { assessmentSlug } = await req.json();
   if (!assessmentSlug) return NextResponse.json({ error: "assessmentSlug wajib" }, { status: 400 });
   const assessment = await prisma.assessment.findUnique({ where: { slug: assessmentSlug } });
   if (!assessment) return NextResponse.json({ error: "Assessment tidak ditemukan" }, { status: 404 });
 
-  const order = await prisma.order.create({ data: { userId: session.id, amount: amount ?? 0, status: "PENDING" } });
+  const order = await prisma.order.create({ data: { userId: session.id, tenantId: session.tenantId ?? undefined, amount: 0, status: "PENDING" } });
   await prisma.payment.create({ data: { orderId: order.id, provider: "MANUAL", status: "PENDING" } });
   await logAudit(session, "ORDER_CREATED", "ORDER", { newData: { orderId: order.id, assessmentSlug } }, req as NextRequest);
   return NextResponse.json({ order }, { status: 201 });

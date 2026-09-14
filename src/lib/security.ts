@@ -7,12 +7,14 @@ export async function checkBruteForce(
   const WINDOW_MS = 15 * 60 * 1000;
   const MAX_ATTEMPTS = 5;
   const since = new Date(Date.now() - WINDOW_MS);
+  const usernameFilter = { username, success: false, createdAt: { gte: since } } as const;
+  const ipFilter = ip ? ({ ip, success: false, createdAt: { gte: since } } as const) : null;
   const recentFailures = await prisma.loginAttempt.count({
-    where: { username, success: false, createdAt: { gte: since } },
+    where: { OR: [usernameFilter, ...(ipFilter ? [ipFilter] : [])] },
   });
   if (recentFailures >= MAX_ATTEMPTS) {
     const last = await prisma.loginAttempt.findFirst({
-      where: { username, success: false, createdAt: { gte: since } },
+      where: { OR: [usernameFilter, ...(ipFilter ? [ipFilter] : [])] },
       orderBy: { createdAt: "desc" },
     });
     const retryAfterSec = last
@@ -20,6 +22,5 @@ export async function checkBruteForce(
       : 900;
     return { allowed: false, retryAfterSec: Math.max(1, retryAfterSec) };
   }
-  void ip;
   return { allowed: true, retryAfterSec: 0 };
 }

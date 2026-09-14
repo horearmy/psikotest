@@ -9,6 +9,7 @@ import { VersionActions } from "./version-actions";
 import { IST_CONFIG } from "@/lib/assessment/ist/config";
 import { FileText, Layers, Clock, ArrowLeft, Sparkles, BarChart3, Settings } from "lucide-react";
 import { EppsAdminClient } from "../epps/epps-admin-client";
+import { AnswerKeyClient } from "./answer-key-client";
 
 export default async function AssessmentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -32,31 +33,31 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
 
   return (
     <div className="space-y-6">
-      <Link href="/superadmin/assessments" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-violet-700">
+      <Link href="/superadmin/assessments" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-green-700">
         <ArrowLeft className="h-4 w-4" /> Kembali ke Assessments
       </Link>
 
       {/* Header */}
-      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white sm:p-8">
+      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-green-950 via-emerald-950 to-teal-950 p-6 text-white sm:p-8">
         <div className="absolute -right-10 -top-10 h-[300px] w-[300px] rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-green-500/20 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-lg">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-lg">
               <FileText className="h-6 w-6" />
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight">{assessment.name}</h1>
-                <span className="text-sm text-violet-200">({assessment.code})</span>
+                <span className="text-sm text-green-200">({assessment.code})</span>
                 <Badge className={`rounded-full ${assessment.status === "PUBLISHED" ? "bg-emerald-400 text-emerald-950" : assessment.status === "DRAFT" ? "bg-amber-400 text-amber-900" : "bg-white/20 text-white"}`}>{assessment.status}</Badge>
               </div>
-              <p className="text-sm text-violet-200">{assessment.domain} • {assessment.category?.name ?? "-"} • Tenant: {assessment.tenant?.slug ?? "-"} • {assessment.versions.length} versi</p>
+              <p className="text-sm text-green-200">{assessment.domain} • {assessment.category?.name ?? "-"} • Tenant: {assessment.tenant?.slug ?? "-"} • {assessment.versions.length} versi</p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 <span className="rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">Current: {currentPublished ? `${currentPublished.version} (${currentPublished.status})` : "— belum ada"}</span>
                 <span className="rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">{totalSections} Seksi • {totalQuestions} Soal</span>
               </div>
-              <p className="mt-2 max-w-2xl text-xs leading-relaxed text-violet-200/80">Draft = masih diedit (bisa tambah soal). Publish = immutable & muncul di katalog publik. Current published: {currentPublished ? `${currentPublished.version} (${currentPublished.status})` : "— belum ada"}</p>
+              <p className="mt-2 max-w-2xl text-xs leading-relaxed text-green-200/80">Draft = masih diedit (bisa tambah soal). Publish = immutable & muncul di katalog publik. Current published: {currentPublished ? `${currentPublished.version} (${currentPublished.status})` : "— belum ada"}</p>
             </div>
           </div>
           <Button asChild variant="outline" size="sm" className="rounded-full border-white/20 bg-white/10 text-white hover:bg-white/20">
@@ -67,21 +68,21 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
 
       {/* KPI */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="overflow-hidden border-0 bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg">
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-violet-100">
+            <CardTitle className="flex items-center gap-2 text-sm font-medium text-green-100">
               <Layers className="h-4 w-4" /> Versi
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{assessment.versions.length}</div>
-            <div className="mt-1 text-xs text-violet-200">{assessment.versions.filter((v) => v.status === "PUBLISHED").length} published • {assessment.versions.filter((v) => v.status === "DRAFT").length} draft</div>
+            <div className="mt-1 text-xs text-green-200">{assessment.versions.filter((v) => v.status === "PUBLISHED").length} published • {assessment.versions.filter((v) => v.status === "DRAFT").length} draft</div>
           </CardContent>
         </Card>
-        <Card className="border-violet-100 shadow-sm">
+        <Card className="border-green-100 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><Settings className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-green-100 text-green-600"><Settings className="h-4 w-4" /></span>
               Seksi
             </CardTitle>
           </CardHeader>
@@ -90,10 +91,10 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
             <div className="mt-1 text-xs text-slate-500">Per subtes • timer {totalSections ? `${Math.round(sections.reduce((a, s) => a + (s.timeLimitSeconds ?? 0), 0) / 60)}′ total` : "belum set"}</div>
           </CardContent>
         </Card>
-        <Card className="border-blue-100 shadow-sm">
+        <Card className="border-teal-100 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-blue-600"><BarChart3 className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-teal-100 text-teal-600"><BarChart3 className="h-4 w-4" /></span>
               Soal
             </CardTitle>
           </CardHeader>
@@ -105,18 +106,20 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
       </div>
 
       {assessment.code === "EPPS" && (
-        <Card className="rounded-2xl border-violet-200 bg-gradient-to-br from-violet-50/60 to-indigo-50/40 shadow-sm">
-          <CardHeader><CardTitle className="flex items-center gap-2 text-violet-700"><span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600 text-white"><FileText className="h-4 w-4" /></span> EPPS — 225 Pasang A/B — Modul Terbaru</CardTitle></CardHeader>
+        <Card className="rounded-2xl border-green-200 bg-gradient-to-br from-green-50/60 to-teal-50/40 shadow-sm">
+          <CardHeader><CardTitle className="flex items-center gap-2 text-green-700"><span className="flex h-7 w-7 items-center justify-center rounded-xl bg-green-600 text-white"><FileText className="h-4 w-4" /></span> EPPS — 225 Pasang A/B — Modul Terbaru</CardTitle></CardHeader>
           <CardContent><EppsAdminClient /></CardContent>
         </Card>
       )}
 
+      {(isIST || assessment.code === "EPPS") && <AnswerKeyClient assessmentId={assessment.id} />}
+
       {isIST && (
-        <Card className="rounded-2xl border-violet-200 bg-gradient-to-br from-violet-50/60 to-indigo-50/40 shadow-sm">
+        <Card className="rounded-2xl border-green-200 bg-gradient-to-br from-green-50/60 to-teal-50/40 shadow-sm">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-violet-700">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600 text-white"><Sparkles className="h-4 w-4" /></span>
-              IST — 9 Subtes (71 menit bersih) — Modul Terbaru <span className="ml-2 text-[11px] font-normal text-violet-500">v{IST_CONFIG.version}</span>
+            <CardTitle className="flex items-center gap-2 text-green-700">
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-green-600 text-white"><Sparkles className="h-4 w-4" /></span>
+              IST — 9 Subtes (72 menit bersih) — Modul Terbaru <span className="ml-2 text-[11px] font-normal text-green-500">v{IST_CONFIG.version}</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -127,7 +130,7 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
                 const normCount = normBySubtest[s.code] ?? 0;
                 const sec = sections.find((x) => x.name.includes(s.code));
                 return (
-                  <div key={s.code} className="rounded-2xl border bg-white p-3 text-xs shadow-sm transition hover:border-violet-200 hover:shadow">
+                  <div key={s.code} className="rounded-2xl border bg-white p-3 text-xs shadow-sm transition hover:border-green-200 hover:shadow">
                     <div className="flex justify-between font-bold">{s.code} — {s.name} <span className={`text-[10px] ${dimOk && ruleOk ? "text-emerald-600" : "text-amber-600"}`}>{dimOk && ruleOk ? "●" : "○"}</span></div>
                     <div className="text-slate-500">{s.items} soal · {Math.round(s.durationSeconds / 60)}′{sec?.timeLimitSeconds ? ` (section ${sec.timeLimitSeconds}s ✓)` : " (timer belum set)"} · {s.scoring === "rubric_0_1_2" ? "0/1/2 GE rubrik" : "0/1 dikotomis"}</div>
                     {s.code === "ME" && <div className="text-[11px] text-amber-600">180s hafal + 360s jawab</div>}
@@ -145,17 +148,17 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
         </Card>
       )}
 
-      <Card className="rounded-2xl border-violet-100 shadow-sm">
+      <Card className="rounded-2xl border-green-100 shadow-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-900 text-white"><Clock className="h-4 w-4" /></span>
-            Versions — Draft vs Publish {isIST && <span className="ml-2 text-xs font-normal text-violet-600">• IST multi-paket: {assessment.versions.filter(v=>v.status==="PUBLISHED" && v.version!=="1.0-trial").length} paket published (1.1/1.2/1.3)</span>}
+            Versions — Draft vs Publish {isIST && <span className="ml-2 text-xs font-normal text-green-600">• IST multi-paket: {assessment.versions.filter(v=>v.status==="PUBLISHED" && v.version!=="1.0-trial").length} paket published (1.1/1.2/1.3)</span>}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="mb-3 rounded-2xl bg-violet-50 p-3 text-xs leading-relaxed text-violet-700">
+          <div className="mb-3 rounded-2xl bg-green-50 p-3 text-xs leading-relaxed text-green-700">
             <strong>DRAFT</strong> = versi kerja, bisa tambah/edit soal & section. <strong>PUBLISHED</strong> = versi final immutable, otomatis jadi <code className="rounded bg-white px-1">currentVersionId</code> dan tampil di katalog publik <code className="rounded bg-white px-1">/assessment</code> & bisa dipakai untuk sesi. Alur: <code className="rounded bg-white px-1">DRAFT → REVIEW → APPROVED → PUBLISHED → ARCHIVED</code>. Publish butuh <code className="rounded bg-white px-1">APPROVED</code> + validasi (ada section & soal, tidak ada duplicate sequence).
-            {isIST && <span className="mt-1 block text-violet-600">IST: <b>Multi-versi</b> — selain <code className="rounded bg-white px-1">1.0-trial</code> 45 soal (5/subtes) untuk FREE, ada {assessment.versions.filter(v=>v.status==="PUBLISHED" && v.version!=="1.0-trial").length} paket penuh 176 soal (1.1,1.2,1.3) dengan urutan acak per subtes. Peserta baru dapat paket acak (round-robin by attempt) sehingga tidak hanya 1 paket. <code className="rounded bg-white px-1">currentVersionId</code> tetap 1.1, tapi sesi IST akan random.</span>}
+            {isIST && <span className="mt-1 block text-green-600">IST: <b>Multi-versi</b> — selain <code className="rounded bg-white px-1">1.0-trial</code> 45 soal (5/subtes) untuk FREE, ada {assessment.versions.filter(v=>v.status==="PUBLISHED" && v.version!=="1.0-trial").length} paket penuh 176 soal (1.1,1.2,1.3) dengan urutan acak per subtes. Peserta baru dapat paket acak (round-robin by attempt) sehingga tidak hanya 1 paket. <code className="rounded bg-white px-1">currentVersionId</code> tetap 1.1, tapi sesi IST akan random.</span>}
           </div>
           <div className="overflow-x-auto rounded-xl border">
             <table className="w-full text-sm">
@@ -173,7 +176,7 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
                 {assessment.versions.map((v) => (
                   <tr key={v.id} className="border-t transition hover:bg-slate-50/50">
                     <td className="px-3 py-3 font-mono text-xs font-medium">{v.version} {v.id === assessment.currentVersionId && <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">● current</span>}</td>
-                    <td className="px-3 py-3"><Badge className={`rounded-full ${v.status === "PUBLISHED" ? "bg-emerald-600 text-white" : v.status === "DRAFT" ? "bg-amber-500 text-white" : v.status === "APPROVED" ? "bg-blue-600 text-white" : "bg-slate-500 text-white"}`}>{v.status}</Badge></td>
+                    <td className="px-3 py-3"><Badge className={`rounded-full ${v.status === "PUBLISHED" ? "bg-emerald-600 text-white" : v.status === "DRAFT" ? "bg-amber-500 text-white" : v.status === "APPROVED" ? "bg-teal-600 text-white" : "bg-slate-500 text-white"}`}>{v.status}</Badge></td>
                     <td className="px-3 py-3 text-xs">{v.id === assessment.currentVersionId ? <Badge variant="secondary" className="rounded-full bg-emerald-50 text-emerald-700">Ya</Badge> : <span className="text-slate-400">—</span>}</td>
                     <td className="px-3 py-3 text-center font-mono text-sm">{(v as unknown as { sections: unknown[] }).sections?.length ?? v._count.questions > 0 ? 9 : 0}</td>
                     <td className="px-3 py-3 text-center font-mono text-sm">{v._count.questions}</td>
@@ -196,7 +199,7 @@ export default async function AssessmentDetailPage({ params }: { params: Promise
           isIST={isIST}
         />
       ) : assessment.versions[0] ? (
-        <Card className="rounded-2xl border-violet-100 shadow-sm"><CardContent className="flex flex-wrap items-center justify-between gap-4 p-6"><div><div className="font-medium">Assessment sudah published</div><p className="text-sm text-slate-500">Versi published immutable. Clone versi {assessment.versions[0].version} menjadi DRAFT untuk menambahkan soal.</p></div><CloneVersionButton assessmentId={assessment.id} sourceVersionId={assessment.versions[0].id} /></CardContent></Card>
+        <Card className="rounded-2xl border-green-100 shadow-sm"><CardContent className="flex flex-wrap items-center justify-between gap-4 p-6"><div><div className="font-medium">Assessment sudah published</div><p className="text-sm text-slate-500">Versi published immutable. Clone versi {assessment.versions[0].version} menjadi DRAFT untuk menambahkan soal.</p></div><CloneVersionButton assessmentId={assessment.id} sourceVersionId={assessment.versions[0].id} /></CardContent></Card>
       ) : (
         <Card className="rounded-2xl border-dashed p-8 text-center text-sm text-slate-500">Belum ada version untuk assessment ini.</Card>
       )}

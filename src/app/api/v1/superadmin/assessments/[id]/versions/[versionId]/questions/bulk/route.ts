@@ -53,6 +53,9 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
     if (!Object.keys(rows[0]).includes(h)) return NextResponse.json({ error: `Header wajib: ${requiredHeaders.join(", ")}` }, { status: 400 });
   }
 
+  const targetSection = await prisma.assessmentSection.findUnique({ where: { id: targetSectionId } });
+  const isME = targetSection?.name.startsWith("ME") ?? false;
+
   const errors: string[] = [];
   const toCreate: Array<{
     sequence: number;
@@ -65,6 +68,7 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
     optionD?: string;
     isCorrect?: string;
     scoreValue?: string;
+    variant?: string | null;
   }> = [];
 
   rows.forEach((r: Record<string, string>, idx: number) => {
@@ -75,6 +79,15 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
     if (!Number.isInteger(seq) || seq <= 0) errors.push(`Baris ${line}: sequence harus integer >0`);
     if (r.isCorrect && !["A", "B", "C", "D", "TRUE", "FALSE"].includes(String(r.isCorrect).trim().toUpperCase())) {
       errors.push(`Baris ${line}: isCorrect harus A/B/C/D atau TRUE/FALSE`);
+    }
+    const variantRaw = (r.variant ?? r.Variant ?? "").trim().toUpperCase();
+    let variant: string | null = null;
+    if (isME) {
+      if (variantRaw && !["ME-A","ME-B","ME-C"].includes(variantRaw)) errors.push(`Baris ${line}: variant ME harus ME-A/ME-B/ME-C (dapat ${variantRaw})`);
+      variant = variantRaw || null;
+      if (!variant) errors.push(`Baris ${line}: ME wajib isi kolom variant (ME-A/B/C)`);
+    } else if (variantRaw) {
+      errors.push(`Baris ${line}: variant hanya untuk ME, kosongkan untuk seksi lain`);
     }
     toCreate.push({
       sequence: seq,
@@ -87,18 +100,20 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
       optionD: r.optionD?.trim(),
       isCorrect: r.isCorrect?.trim().toUpperCase(),
       scoreValue: r.scoreValue?.trim(),
+      variant,
     });
   });
 
   if (errors.length > 0) return NextResponse.json({ error: errors.slice(0, 10).join("; "), details: errors }, { status: 400 });
 
-  const seqSet = new Set(toCreate.map((c) => c.sequence));
-  if (seqSet.size !== toCreate.length) return NextResponse.json({ error: "Duplicate sequence di CSV" }, { status: 400 });
+  // Duplicate check per variant (ME) atau global
+  const seqVariantSet = new Set(toCreate.map((c) => `${c.variant ?? "null"}:${c.sequence}`));
+  if (seqVariantSet.size !== toCreate.length) return NextResponse.json({ error: "Duplicate sequence+variant di CSV" }, { status: 400 });
 
-  const existingSeq = await prisma.question.findMany({ where: { sectionId: targetSectionId }, select: { sequence: true } });
-  const existingSet = new Set(existingSeq.map((e) => e.sequence));
+  const existingQs = await prisma.question.findMany({ where: { sectionId: targetSectionId }, select: { sequence: true, variant: true } });
+  const existingSet = new Set(existingQs.map((e) => `${e.variant ?? "null"}:${e.sequence}`));
   for (const c of toCreate) {
-    if (existingSet.has(c.sequence)) return NextResponse.json({ error: `Sequence ${c.sequence} sudah ada di section` }, { status: 409 });
+    if (existingSet.has(`${c.variant ?? "null"}:${c.sequence}`)) return NextResponse.json({ error: `Sequence ${c.sequence} varian ${c.variant ?? ""} sudah ada di section` }, { status: 409 });
   }
 
   try {
@@ -107,13 +122,8 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
       for (const row of toCreate) {
         let stimulusAssetId: string | null = null;
         if (row.stimulusUrl) {
-          try {
-            const u = new URL(row.stimulusUrl);
-            if (!["http:", "https:"].includes(u.protocol)) throw new Error("Invalid protocol");
-            if (u.hostname === "169.254.169.254" || u.hostname === "metadata.google.internal") throw new Error("Blocked host");
-          } catch {
-            throw new Error(`Baris ${row.sequence}: stimulusUrl tidak valid`);
-          }
+          const { isSafeStimulusUrl } = await import("@/lib/safe-url");
+          if (!isSafeStimulusUrl(row.stimulusUrl)) throw new Error(`Baris ${row.sequence}: stimulusUrl tidak valid atau host terblokir`);
           const asset = await tx.stimulusAsset.create({ data: { key: `stim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, url: row.stimulusUrl, mimeType: "image/*" } });
           stimulusAssetId = asset.id;
         }
@@ -128,6 +138,7 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
             stimulusType: row.stimulusUrl ? ("IMAGE" as never) : ("NONE" as never),
             stimulusAssetId,
             required: true,
+            variant: row.variant ?? null,
             ...(row.isCorrect ? { scoringReference: { correctValue: row.isCorrect, points: row.scoreValue ? Number(row.scoreValue) : 1 } } : {}),
           },
         });

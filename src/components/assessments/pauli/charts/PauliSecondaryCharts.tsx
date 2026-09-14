@@ -125,7 +125,7 @@ export function PauliSpeedAccuracyMatrix({ speed, accuracy }: { speed: number | 
       <div className="mt-2 grid grid-cols-2 gap-2 text-center text-xs">
         <div className="rounded-xl bg-emerald-50 p-2">High Speed + High Accuracy</div>
         <div className="rounded-xl bg-amber-50 p-2">High Speed + Low Accuracy</div>
-        <div className="rounded-xl bg-blue-50 p-2">Low Speed + High Accuracy</div>
+        <div className="rounded-xl bg-teal-50 p-2">Low Speed + High Accuracy</div>
         <div className="rounded-xl bg-slate-50 p-2">Low Speed + Low Accuracy</div>
       </div>
     </div>

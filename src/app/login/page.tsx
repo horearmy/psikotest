@@ -41,15 +41,15 @@ export default function LoginPage() {
   }
   return (
     <div className="min-h-screen bg-white lg:grid lg:grid-cols-[1.05fr_0.95fr]">
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-violet-900 via-indigo-900 to-blue-900 p-10 text-white lg:flex lg:flex-col lg:justify-between">
+      <div className="relative hidden overflow-hidden bg-gradient-to-br from-green-950 via-emerald-950 to-teal-950 p-10 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="absolute -right-20 -top-20 h-[500px] w-[500px] rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute bottom-0 left-0 h-[400px] w-[400px] rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="absolute bottom-0 left-0 h-[400px] w-[400px] rounded-full bg-green-500/20 blur-3xl" />
         <div>
           <Link href="/" className="inline-flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-violet-700 shadow"><Sparkles className="h-5 w-5" /></span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-green-700 shadow"><Sparkles className="h-5 w-5" /></span>
             <span>
               <span className="block text-lg font-bold tracking-tight">Psikotest</span>
-              <span className="block text-[10px] tracking-widest text-violet-200">ENTERPRISE PLATFORM</span>
+              <span className="block text-[10px] tracking-widest text-green-200">ENTERPRISE PLATFORM</span>
             </span>
           </Link>
         </div>
@@ -60,59 +60,59 @@ export default function LoginPage() {
           <h1 className="mt-6 text-4xl font-bold leading-[1.05] tracking-tight">
             Akses aman untuk
             <br />
-            <span className="text-violet-200">tim berkinerja tinggi.</span>
+            <span className="text-green-200">tim berkinerja tinggi.</span>
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-violet-100/80">Platform asesmen psikologi enterprise dengan skoring deterministik, audit lengkap, dan isolasi tenant. Dibuat untuk profesional & organisasi.</p>
+          <p className="mt-4 text-sm leading-relaxed text-green-100/80">Platform asesmen psikologi enterprise dengan skoring deterministik, audit lengkap, dan isolasi tenant. Dibuat untuk profesional & organisasi.</p>
           <div className="mt-8 grid grid-cols-3 gap-3">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur">
               <ShieldCheck className="h-5 w-5 text-emerald-300" />
               <div className="mt-3 text-sm font-semibold">Enterprise Security</div>
-              <div className="text-xs text-violet-200/70">RBAC • Audit • SSO Ready</div>
+              <div className="text-xs text-green-200/70">RBAC • Audit • SSO Ready</div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur">
-              <BarChart3 className="h-5 w-5 text-blue-300" />
+              <BarChart3 className="h-5 w-5 text-teal-300" />
               <div className="mt-3 text-sm font-semibold">Psychometric Integrity</div>
-              <div className="text-xs text-violet-200/70">Deterministic • Immutable</div>
+              <div className="text-xs text-green-200/70">Deterministic • Immutable</div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur">
-              <Users className="h-5 w-5 text-violet-300" />
+              <Users className="h-5 w-5 text-green-300" />
               <div className="mt-3 text-sm font-semibold">Multi-Tenant</div>
-              <div className="text-xs text-violet-200/70">Isolation • Scalable</div>
+              <div className="text-xs text-green-200/70">Isolation • Scalable</div>
             </div>
           </div>
           <div className="mt-6 grid grid-cols-2 gap-3">
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-white p-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- local static asset */}
               <img src="/images/pauli.png" alt="Pauli Kraepelin" className="h-[110px] w-full object-contain" loading="lazy" />
-              <div className="mt-1 text-center text-[11px] font-semibold text-violet-900">Pauli — Kraepelin</div>
+              <div className="mt-1 text-center text-[11px] font-semibold text-green-900">Pauli — Kraepelin</div>
               <div className="text-center text-[10px] text-slate-500">60′ • 20 interval</div>
             </div>
             <div className="overflow-hidden rounded-2xl border border-white/10 bg-white p-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- local static asset */}
               <img src="/images/ist-intelligenz.png" alt="IST Intelligenz Struktur Test" className="h-[110px] w-full object-contain" loading="lazy" />
-              <div className="mt-1 text-center text-[11px] font-semibold text-indigo-900">IST — Intelligenz</div>
+              <div className="mt-1 text-center text-[11px] font-semibold text-teal-900">IST — Intelligenz</div>
               <div className="text-center text-[10px] text-slate-500">71′ • 9 subtes • 5 opsi</div>
             </div>
           </div>
         </div>
-        <div className="flex items-center justify-between text-xs text-violet-200/60">
+        <div className="flex items-center justify-between text-xs text-green-200/60">
           <span>© {new Date().getFullYear()} Psikotest Enterprise</span>
           <span className="flex items-center gap-2"><Lock className="h-3 w-3" /> SOC 2 Compliant</span>
         </div>
       </div>
 
-      <div className="flex min-h-screen flex-col bg-[#f8f7ff] lg:bg-white">
+      <div className="flex min-h-screen flex-col bg-[#f3f9f6] lg:bg-white">
         <div className="flex flex-1 items-center justify-center p-6 sm:p-8">
           <div className="w-full max-w-md">
             <div className="mb-8 lg:hidden">
               <Link href="/" className="inline-flex items-center gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white"><Sparkles className="h-4 w-4" /></span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white"><Sparkles className="h-4 w-4" /></span>
                 <span className="text-sm font-bold">Psikotest Enterprise</span>
               </Link>
             </div>
-            <div className="rounded-[28px] border border-violet-100 bg-white p-8 shadow-xl shadow-violet-100/50">
+            <div className="rounded-[28px] border border-green-100 bg-white p-8 shadow-xl shadow-green-100/50">
               <div className="mb-6">
-                <div className="inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700"><Building2 className="h-3 w-3" /> Enterprise Access</div>
+                <div className="inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700"><Building2 className="h-3 w-3" /> Enterprise Access</div>
                 <h2 className="mt-3 text-2xl font-bold tracking-tight">Masuk ke Workspace</h2>
                 <p className="mt-1 text-sm text-slate-500">Gunakan akun organisasi atau demo untuk melanjutkan.</p>
               </div>
@@ -130,16 +130,16 @@ export default function LoginPage() {
                   <div className="relative">
                     <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                     <Input id="password" name="password" type={showPassword ? "text" : "password"} placeholder="••••••••" required aria-invalid={!!error} className="h-11 pl-9 pr-9" />
-                    <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"} aria-controls="password" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 rounded">
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"} aria-controls="password" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 rounded">
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <label className="flex items-center gap-2"><input type="checkbox" className="rounded" /> Ingat saya</label>
-                  <Link href="#" className="font-medium text-violet-600 hover:underline">Lupa password?</Link>
+                  <Link href="#" className="font-medium text-green-600 hover:underline">Lupa password?</Link>
                 </div>
-                <Button type="submit" className="w-full rounded-full py-6 text-sm font-semibold shadow-lg shadow-violet-200" disabled={loading}>
+                <Button type="submit" className="w-full rounded-full py-6 text-sm font-semibold shadow-lg shadow-green-200" disabled={loading}>
                   {loading ? "Memproses..." : "Masuk ke Dashboard"} {!loading && <ArrowRight className="ml-1 h-4 w-4" />}
                 </Button>
                 <div className="relative py-2 text-center text-xs text-slate-400">
@@ -165,14 +165,14 @@ export default function LoginPage() {
                         setError("Gagal masuk demo");
                       }
                     })(); }}
-                    className="mt-2 w-full rounded-full border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50"
+                    className="mt-2 w-full rounded-full border border-green-200 bg-white px-3 py-2 text-xs font-semibold text-green-700 hover:bg-green-50"
                   >
                     Coba Demo Tanpa Login — Masuk sebagai Demo
                   </button>
                   <div className="mt-1 text-[11px] text-slate-500">Tanpa daftar, fitur terbatas: Tes Pauli 15′ + preview laporan</div>
                 </div>
                 <div className="text-center text-xs text-slate-500">
-                  Belum punya akun? <Link href="/register" className="font-semibold text-violet-600 hover:underline">Daftar workspace baru</Link>
+                  Belum punya akun? <Link href="/register" className="font-semibold text-green-600 hover:underline">Daftar workspace baru</Link>
                 </div>
               </form>
             </div>

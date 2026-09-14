@@ -2,18 +2,21 @@ import type { NextRequest} from "next/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, logAudit } from "@/lib/api-guard";
+import { isTrialTenant } from "@/lib/tenant-limits";
 
 export const GET = requireAuth()(async (req, session, params) => {
   const id = params?.id;
   if (!id) return NextResponse.json({ error: "id wajib" }, { status: 400 });
   const result = await prisma.result.findUnique({ where: { id }, include: { dimensions: { include: { dimension: true } }, assessmentVersion: { include: { assessment: true } }, session: true } });
-  if (!result || result.userId !== session.id) return NextResponse.json({ error: "Result tidak ditemukan" }, { status: 404 });
+  const isSuperAdmin = session.role === "SUPER_ADMIN";
+  const isTenantAdmin = session.role === "ADMIN" && result?.session?.tenantId === session.tenantId;
+  if (!result || (result.userId !== session.id && !isSuperAdmin && !isTenantAdmin)) return NextResponse.json({ error: "Result tidak ditemukan" }, { status: 404 });
   const tenant = session.tenantId ? await prisma.tenant.findUnique({ where: { id: session.tenantId } }) : null;
-  const isFreeEpps = (tenant?.plan === "FREE" || (tenant?.limits as unknown as { trial?: boolean })?.trial) && result.assessmentVersion.assessment.code === "EPPS";
+  const isFreeEpps = (tenant?.plan === "FREE" || isTrialTenant(tenant)) && result.assessmentVersion.assessment.code === "EPPS";
   if (isFreeEpps) return NextResponse.json({ error: "Laporan EPPS terkunci untuk FREE — upgrade ke PRO" }, { status: 403 });
 
   await logAudit(session, "RESULT_EXPORTED", "RESULT", { newData: { resultId: id } }, req as NextRequest);
-  const format = new URL(req.url).searchParams.get("format") || (result.assessmentVersion.assessment.code === "EPPS" ? "pdf" : "csv");
+  const format = new URL(req.url).searchParams.get("format") || "pdf";
   if (format === "pdf") {
     const isEpps = result.assessmentVersion.assessment.code === "EPPS";
     if (isEpps) {
@@ -52,6 +55,22 @@ export const GET = requireAuth()(async (req, session, params) => {
     }
     const { generateReportPdf } = await import("@/lib/report");
     const participant = (await prisma.user.findUnique({ where: { id: result.userId } }))?.name ?? "Peserta";
+    const isIST = result.assessmentVersion.assessment.code === "IST_AMTHAUER" || result.assessmentVersion.assessment.code === "IST";
+    let istData: { profile: Array<{ code: string; name: string; raw: number; max: number }>; groups: { verbal: number; numerical: number; spatial: number; memory: number }; mw: "M" | "W" | "BALANCED"; inter: { seVsGe: number; raVsZr: number; faVsWu: number } } | undefined;
+    if (isIST) {
+      const getRaw = (code: string) => result.dimensions.find((d) => d.dimension.code === code)?.rawScore ?? 0;
+      const se = getRaw("SE"), wa = getRaw("WA"), an = getRaw("AN"), ge = getRaw("GE"), ra = getRaw("RA"), zr = getRaw("ZR"), fa = getRaw("FA"), wu = getRaw("WU"), me = getRaw("ME");
+      istData = {
+        profile: (["SE","WA","AN","GE","RA","ZR","FA","WU","ME"] as const).map((code) => {
+          const meta: Record<string, number> = { SE:20, WA:20, AN:20, GE:32, RA:20, ZR:20, FA:20, WU:20, ME:20 };
+          const names: Record<string, string> = { SE:"Satzergänzung", WA:"Wortauswahl", AN:"Analogien", GE:"Gemeinsamkeiten", RA:"Rechenaufgaben", ZR:"Zahlenreihen", FA:"Figurenauswahl", WU:"Würfelaufgaben", ME:"Merkaufgaben" };
+          return { code, name: names[code], raw: getRaw(code), max: meta[code] };
+        }),
+        groups: { verbal: se+wa+an+ge, numerical: ra+zr, spatial: fa+wu, memory: me },
+        mw: (ge+zr+wu) - (se+ra+fa) >5 ? "M" : (ge+zr+wu) - (se+ra+fa) < -5 ? "W" : "BALANCED",
+        inter: { seVsGe: se-ge, raVsZr: ra-zr, faVsWu: fa-wu },
+      };
+    }
     const pdfBytes = await generateReportPdf({
       reportId: result.id,
       participant,
@@ -66,6 +85,8 @@ export const GET = requireAuth()(async (req, session, params) => {
         category: d.category,
       })),
       methodology: result.methodologySnapshot,
+      isIST,
+      istData,
     });
     return new NextResponse(Buffer.from(pdfBytes), {
       headers: {

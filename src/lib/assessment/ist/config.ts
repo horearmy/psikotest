@@ -6,14 +6,14 @@ export const IST_CONFIG = {
     { code: "SE", name: "Satzergänzung", items: 20, durationSeconds: 360, scoring: "binary" as const },
     { code: "WA", name: "Wortauswahl", items: 20, durationSeconds: 360, scoring: "binary" as const },
     { code: "AN", name: "Analogien", items: 20, durationSeconds: 420, scoring: "binary" as const },
-    { code: "GE", name: "Gemeinsamkeiten", items: 20, durationSeconds: 480, scoring: "rubric_0_1_2" as const, maxScore: 40 },
+    { code: "GE", name: "Gemeinsamkeiten", items: 16, durationSeconds: 480, scoring: "rubric_0_1_2" as const, maxScore: 32 },
     { code: "RA", name: "Rechenaufgaben", items: 20, durationSeconds: 600, scoring: "binary" as const },
     { code: "ZR", name: "Zahlenreihen", items: 20, durationSeconds: 600, scoring: "binary" as const },
     { code: "FA", name: "Figurenauswahl", items: 20, durationSeconds: 420, scoring: "binary" as const },
     { code: "WU", name: "Würfelaufgaben", items: 20, durationSeconds: 540, scoring: "binary" as const },
     { code: "ME", name: "Merkaufgaben", items: 20, durationSeconds: 540, scoring: "binary" as const, memorizationSeconds: 180, questionSeconds: 360 },
   ],
-  totalDurationSeconds: 4260, // 71 menit bersih
+  totalDurationSeconds: 4320, // 72 menit bersih
   totalAdministrationMinutes: 90,
 } as const;
 export type ISTSubtestCode = (typeof IST_CONFIG)["subtests"][number]["code"];

@@ -5,7 +5,7 @@ import { IST_CONFIG } from "./config";
 type ISTAnswer = {
   response: unknown;
   metadata?: { group?: string; scoringMode?: string } | null;
-  scoringReference?: { correctValue?: string; rubric?: string; maxScore?: number } | null;
+  scoringReference?: { correctValue?: string; rubric?: string; maxScore?: number; rubricMap?: Record<string, number> } | null;
 };
 type ISTDimension = { code: string };
 type ISTNorm = { rawScore: number };
@@ -30,17 +30,31 @@ export function computeIST(input: ComputeISTInput) {
     const scoringRef = ans.scoringReference;
     let pts = 0;
     if (group === "GE") {
-      if (scoringRef?.rubric) {
-        const val = typeof ans.response === "string" ? ans.response : (ans.response as { value?: string })?.value;
-        if (val === scoringRef.correctValue) pts = 2;
+      const rawVal = typeof ans.response === "string" ? ans.response : (ans.response as { value?: string })?.value;
+      const val = rawVal != null ? String(rawVal).trim() : "";
+      if (scoringRef?.rubricMap && typeof scoringRef.rubricMap === "object") {
+        const norm = val.toLowerCase();
+        const mapped = Object.entries(scoringRef.rubricMap).find(([k]) => k.toLowerCase().trim() === norm)?.[1];
+        if (mapped != null && [0, 1, 2].includes(mapped)) pts = mapped;
+        else if (val) needsReview = true;
+      } else if (scoringRef?.correctValue) {
+        const correctNorm = String(scoringRef.correctValue).trim().toLowerCase();
+        if (val.toLowerCase() === correctNorm) pts = 2;
         else if (val) needsReview = true;
       } else {
-        needsReview = true;
+        if (val) needsReview = true;
         pts = 0;
       }
       subtestRaw["GE"] = (subtestRaw["GE"] ?? 0) + pts;
     } else {
-      const isCorrect = (ans.response as string) === scoringRef?.correctValue;
+      // Coerce NUMERIC and string responses correctly
+      const rawResp = typeof ans.response === "string" ? ans.response : (ans.response as { value?: unknown })?.value ?? ans.response;
+      const respStr = rawResp != null ? String(rawResp).trim() : "";
+      const correctStr = scoringRef?.correctValue != null ? String(scoringRef.correctValue).trim() : null;
+      // Try numeric comparison if both are numeric
+      const respNum = Number(respStr);
+      const correctNum = correctStr != null ? Number(correctStr) : NaN;
+      const isCorrect = correctStr != null && (respStr === correctStr || (!isNaN(respNum) && !isNaN(correctNum) && respNum === correctNum));
       pts = isCorrect ? 1 : 0;
       if (group && subtestRaw[group] !== undefined) subtestRaw[group] += pts;
     }

@@ -44,6 +44,8 @@ model Tenant {
   apiKeys     ApiKey[]
   organizations Organization[]
   verifications VerificationRequest[]
+  orders      Order[]
+  notifications Notification[]
 
   @@index([slug])
   @@index([status])
@@ -96,6 +98,8 @@ model User {
   consents Consent[]
   reviews  AssessmentReview[]
   humanReviews HumanReviewTask[]
+  orders   Order[]
+  notifications Notification[]
 
   @@unique([tenantId, username])
   @@index([tenantId])
@@ -206,6 +210,8 @@ model AssessmentVersion {
   passScore             Float?
   disclaimer            String?          @db.Text
   instructions          String?          @db.Text
+  scoringKey            Json? // EPPS: kunci jawaban per sequence (Record<seq,{A,B}>); IST: null
+  redLine               Json? // Standar red-line: redLineNumbers, consistencyPairs, threshold, totalS, maxS, meanS
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 
@@ -290,6 +296,7 @@ model Question {
   required            Boolean      @default(true)
   metadata            Json?
   scoringReference    Json?
+  variant             String?      // ME variant: ME-A / ME-B / ME-C, null = common (non-ME)
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
 
@@ -300,9 +307,10 @@ model Question {
   answers       Answer[]
   reviewTasks   HumanReviewTask[]
 
-  @@unique([sectionId, sequence])
+  @@unique([sectionId, sequence, variant])
   @@index([versionId])
   @@index([sectionId])
+  @@index([variant])
 }
 
 model QuestionOption {
@@ -367,6 +375,8 @@ model NormTable {
 
   @@index([versionId])
   @@index([versionId, rawScore])
+  @@index([population])
+  @@index([versionId, population])
 }
 
 model InterpretationRule {
@@ -442,6 +452,7 @@ model AssessmentSession {
   @@index([tenantId])
   @@index([status])
   @@index([lastHeartbeatAt])
+  @@index([expiresAt])
 }
 
 model AssessmentSessionSectionProgress {
@@ -477,6 +488,7 @@ model HumanReviewTask {
 
   @@index([sessionId])
   @@index([status])
+  @@index([reviewerId])
 }
 
 model Answer {
@@ -637,6 +649,32 @@ model AuditLog {
   @@index([module])
 }
 
+// ── Notifikasi In-App (tema psikotest: calm violet) ──
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  tenantId  String?
+  type      String   // BILLING | ASSESSMENT | VERIFICATION | SYSTEM | SECURITY
+  title     String
+  message   String   @db.Text
+  data      Json?
+  priority  String   @default("MEDIUM") // LOW | MEDIUM | HIGH
+  category  String?
+  actionUrl String?
+  read      Boolean  @default(false)
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+  @@index([tenantId])
+  @@index([type])
+  @@index([priority])
+}
+
 // ── Pedoman Acuan — Master Reference (Sec 42) ──
 // Prinsip: versioned, tidak hard-code cut-off, probabilistik, traceable ke ReferenceDocument
 model ReferenceDocument {
@@ -760,11 +798,21 @@ model RecommendationRule {
 model Order {
   id        String   @id @default(cuid())
   userId    String
+  tenantId  String?
+  plan      String?  // PRO | ENTERPRISE
   amount    Int
-  status    String   @default("PENDING")
+  status    String   @default("PENDING") // PENDING | PAID | CANCELLED | EXPIRED
+  notes     String?  @db.Text // admin notes / rejection reason
   createdAt DateTime @default(now())
+  updatedAt DateTime? @updatedAt
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+  user   User?   @relation(fields: [userId], references: [id])
 
   @@index([userId])
+  @@index([tenantId])
+  @@index([status])
+  @@index([plan])
 }
 
 model Payment {

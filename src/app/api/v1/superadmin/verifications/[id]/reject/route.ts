@@ -22,5 +22,9 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
     await sendEmail({ to: tenant.billingEmail, subject: tpl.subject, html: tpl.html });
   }
   await logAudit(session, "TENANT_REJECTED", "TENANT", { newData: { tenantId: ver.tenantId, reason } }, req as NextRequest);
+  try {
+    const { notifyTenantUsers } = await import("@/lib/notifications");
+    await notifyTenantUsers(ver.tenantId, "VERIFICATION", `Verifikasi ${tenant?.name} ditolak`, `Mohon maaf, verifikasi tenant ${tenant?.name} ditolak. Alasan: ${reason}`, { tenantId: ver.tenantId, reason });
+  } catch {}
   return NextResponse.json({ success: true });
 });

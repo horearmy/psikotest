@@ -28,7 +28,7 @@ export function ShareResult({ resultId, title }: { resultId: string; title: stri
   }
 
   return (
-    <div className="rounded-2xl border border-violet-100 bg-white p-4">
+    <div className="rounded-2xl border border-green-100 bg-white p-4">
       <div className="flex items-center gap-2 text-sm font-semibold"><Share2 className="h-4 w-4" /> Bagikan Hasil</div>
       <p className="mt-1 text-xs text-slate-500">Bagikan ringkasan, bukan jawaban item atau data sensitif.</p>
       <div className="mt-3 grid grid-cols-2 gap-2">

@@ -14,7 +14,10 @@ export const POST = requireAuth()(async (req, session, params) => {
   if (sess.expiresAt && sess.expiresAt < new Date()) return NextResponse.json({ error: "Session expired" }, { status: 400 });
 
   const question = await prisma.question.findFirst({ where: { id: questionId, versionId: sess.assessmentVersionId } });
-  if (!question) return NextResponse.json({ error: "Question tidak valid untuk sesi ini" }, { status: 400 });
+  if (!question) {
+    if (process.env.NODE_ENV !== "production") console.warn(`[answers] Question ${questionId} not in version ${sess.assessmentVersionId} for session ${id}`);
+    return NextResponse.json({ error: "Question tidak valid untuk sesi ini" }, { status: 400 });
+  }
 
   // Section timeLimitSeconds server enforce — pakai upsert cepat, hanya cek jika ada
   const section = await prisma.assessmentSection.findUnique({ where: { id: question.sectionId } });
@@ -25,6 +28,7 @@ export const POST = requireAuth()(async (req, session, params) => {
       create: { sessionId: id, sectionId: section.id, expiresAt: new Date(Date.now() + section.timeLimitSeconds * 1000) },
     });
     if (secProg.expiresAt && secProg.expiresAt < new Date()) {
+      if (process.env.NODE_ENV !== "production") console.warn(`[answers] Section ${section.id} expired for session ${id}`);
       return NextResponse.json({ error: "Section time limit habis" }, { status: 400 });
     }
   }
@@ -35,15 +39,19 @@ export const POST = requireAuth()(async (req, session, params) => {
     create: { sessionId: id, questionId, response, answeredAt: new Date() },
   });
 
-  // TEXT GE → enqueue human review (async, jangan block)
+  // TEXT GE → enqueue human review (await, jangan fire-and-forget)
   const meta = question.metadata as { scoringMode?: string } | null;
   const scoringRef = question.scoringReference as { rubric?: string } | null;
   if (question.responseType === "TEXT" && (meta?.scoringMode === "ge_semantic" || scoringRef?.rubric)) {
-    prisma.humanReviewTask.upsert({
-      where: { answerId: answer.id },
-      update: { status: "PENDING" },
-      create: { sessionId: id, questionId, answerId: answer.id, rubric: scoringRef?.rubric ?? null, status: "PENDING" },
-    }).catch(() => {});
+    try {
+      await prisma.humanReviewTask.upsert({
+        where: { answerId: answer.id },
+        update: { status: "PENDING" },
+        create: { sessionId: id, questionId, answerId: answer.id, rubric: scoringRef?.rubric ?? null, status: "PENDING" },
+      });
+    } catch (e) {
+      if (process.env.NODE_ENV !== "production") console.error("[answers] humanReviewTask upsert failed", e instanceof Error ? e.message : String(e));
+    }
   }
 
   // Audit & heartbeat async — jangan block response
@@ -58,15 +66,13 @@ export const POST = requireAuth()(async (req, session, params) => {
   }).catch(() => {});
   prisma.assessmentSession.update({ where: { id }, data: { lastHeartbeatAt: new Date() } }).catch(() => {});
 
-  // Progress: hitung cepat tanpa 2 count query — gunakan cache dari session atau hitung increment
+  // Progress: hitung dari DB setelah upsert selesai (deterministik, tanpa race autosave)
   // totalQ untuk EPPS 225, IST 176/45, PAULI 20 — ambil dari version._count jika ada, else 225
   const totalQ = (sess as unknown as { assessmentVersion?: { _count?: { questions: number } } })?.assessmentVersion?._count?.questions ?? 225;
-  // answered = previous count + 1 (optimistic), tapi ambil dari DB async untuk akurasi tanpa block
-  prisma.answer.count({ where: { sessionId: id } }).then((answered) => {
-    const prog = totalQ > 0 ? Math.round((answered / totalQ) * 100) : 0;
-    prisma.assessmentSession.update({ where: { id }, data: { progress: prog } }).catch(() => {});
-  }).catch(() => {});
-
-  // Return langsung tanpa tunggu count — client hitung progress optimistik
-  return NextResponse.json({ answer, progress: null });
+  const answered = await prisma.answer.count({ where: { sessionId: id } });
+  const progress = totalQ > 0 ? Math.min(100, Math.max(0, Math.round((answered / totalQ) * 100))) : 0;
+  if (progress !== (sess.progress ?? 0)) {
+    await prisma.assessmentSession.update({ where: { id }, data: { progress } });
+  }
+  return NextResponse.json({ answer, progress });
 });

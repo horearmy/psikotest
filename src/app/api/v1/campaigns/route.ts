@@ -10,6 +10,7 @@ export const POST = requireAuth("ADMIN", "MANAGER")(async (req, session) => {
   if (!org || org.tenantId !== session.tenantId) return NextResponse.json({ error: "Organisasi tidak valid untuk tenant" }, { status: 403 });
   const assessment = await prisma.assessment.findUnique({ where: { id: assessmentId } });
   if (!assessment || (assessment.tenantId && assessment.tenantId !== session.tenantId)) return NextResponse.json({ error: "Asesmen tidak valid untuk tenant" }, { status: 403 });
+  if (assessment.status !== "PUBLISHED") return NextResponse.json({ error: "Asesmen harus PUBLISHED untuk campaign" }, { status: 400 });
   const campaign = await prisma.campaign.create({ data: { organizationId, assessmentId, name, status: "DRAFT" } });
   if (Array.isArray(participants) && participants.length > 0) {
     await prisma.campaignParticipant.createMany({

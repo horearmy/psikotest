@@ -96,7 +96,7 @@ export default function SuperadminLoginPage() {
             <div>
               <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300"><Key className="h-4 w-4" /> Secret Access Key</label>
               <input type="password" value={secretKey} onChange={(e) => setSecretKey(e.target.value)} placeholder="Masukkan secret key" autoFocus className="w-full rounded-xl border border-slate-600 bg-slate-900/50 px-4 py-3 text-white placeholder-slate-500 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500" />
-              <p className="mt-1 text-xs text-slate-500">Dev: cKWRkwb0M4XzulgheuBqvV0j5tJHitPI (lihat .env SUPERADMIN_SECRET)</p>
+              <p className="mt-1 text-xs text-slate-500">Hubungi administrator untuk secret key.</p>
             </div>
             {error && <div className="rounded-xl border border-red-800 bg-red-900/20 p-3 text-sm text-red-400">{error}</div>}
             <button type="submit" disabled={loading || !secretKey.trim()} className="w-full rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{loading ? "Memverifikasi..." : "Verifikasi Secret Key"}</button>
@@ -137,7 +137,7 @@ export default function SuperadminLoginPage() {
           </form>
         )}
 
-        <div className="mt-6 text-center text-xs text-slate-600"><p>Sesi berakhir dalam 12 jam • Audit log aktif</p></div>
+        <div className="mt-6 text-center text-xs text-slate-600"><p>Sesi berakhir dalam 1 jam • Audit log aktif</p></div>
       </div>
     </div>
   );

@@ -17,7 +17,10 @@ export default async function AdminAssessmentsPage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">Admin — Assessment Builder</h1>
-          <Badge variant="secondary">14-step wizard</Badge>
+          <div className="flex items-center gap-3">
+            <Badge variant="secondary">14-step wizard</Badge>
+            <Link href="/admin/review-tasks" className="text-sm text-slate-500 underline">Review Task Manual →</Link>
+          </div>
         </div>
         <p className="mt-1 text-sm text-slate-500">Wizard: Basic → Version → Sections → Questions → Options → Dimensions → Scoring → Norms → Interpretation → Report → Preview → Validation → Review → Publish</p>
 

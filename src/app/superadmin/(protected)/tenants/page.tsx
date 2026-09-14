@@ -22,17 +22,17 @@ export default async function TenantsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white sm:p-8">
+      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-green-950 via-emerald-950 to-teal-950 p-6 text-white sm:p-8">
         <div className="absolute -right-10 -top-10 h-[300px] w-[300px] rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-green-500/20 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-lg">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-lg">
               <Building2 className="h-6 w-6" />
             </span>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">Tenants — Pelanggan</h1>
-              <p className="text-sm text-violet-200">Kelola plan, status verifikasi, & impersonate • Enterprise</p>
+              <p className="text-sm text-green-200">Kelola plan, status verifikasi, & impersonate • Enterprise</p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">● {active} Aktif</span>
                 {pending > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 font-medium text-amber-900">{pending} Pending</span>}
@@ -41,7 +41,7 @@ export default async function TenantsPage() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button asChild size="sm" className="rounded-full bg-white text-violet-700 hover:bg-violet-50">
+            <Button asChild size="sm" className="rounded-full bg-white text-green-700 hover:bg-green-50">
               <Link href="/superadmin/verifications">Verifikasi →</Link>
             </Button>
             <Button asChild size="sm" variant="outline" className="rounded-full border-white/20 bg-white/10 text-white hover:bg-white/20">
@@ -53,44 +53,44 @@ export default async function TenantsPage() {
 
       {/* KPI */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="overflow-hidden border-0 bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg">
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center justify-between text-sm font-medium text-violet-100">
+            <CardTitle className="flex items-center justify-between text-sm font-medium text-green-100">
               <span className="flex items-center gap-2"><Building2 className="h-4 w-4" /> Total Tenant</span>
               <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{total}</div>
-            <div className="mt-1 flex items-center gap-1 text-xs text-violet-200"><TrendingUp className="h-3 w-3" /> {active} aktif • {pending} pending</div>
+            <div className="mt-1 flex items-center gap-1 text-xs text-green-200"><TrendingUp className="h-3 w-3" /> {active} aktif • {pending} pending</div>
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/20">
               <div className="h-1.5 rounded-full bg-white" style={{ width: `${total ? Math.round((active / total) * 100) : 0}%` }} />
             </div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-0 bg-gradient-to-br from-blue-600 to-cyan-600 text-white shadow-lg">
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-teal-600 to-cyan-600 text-white shadow-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center justify-between text-sm font-medium text-blue-100">
+            <CardTitle className="flex items-center justify-between text-sm font-medium text-teal-100">
               <span className="flex items-center gap-2"><Users className="h-4 w-4" /> Rata-rata User</span>
               <Shield className="h-3.5 w-3.5 opacity-60" />
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{total ? (tenants.reduce((a, t) => a + t._count.users, 0) / total).toFixed(1) : "0"}</div>
-            <div className="mt-1 text-xs text-blue-100">User per tenant • Total {tenants.reduce((a, t) => a + t._count.users, 0)} user</div>
+            <div className="mt-1 text-xs text-teal-100">User per tenant • Total {tenants.reduce((a, t) => a + t._count.users, 0)} user</div>
           </CardContent>
         </Card>
-        <Card className="border-violet-100 shadow-sm">
+        <Card className="border-green-100 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><Building2 className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-green-100 text-green-600"><Building2 className="h-4 w-4" /></span>
               Distribusi Paket
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-1.5">
               {Object.entries(byPlan).map(([plan, count]) => (
-                <span key={plan} className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700">{plan} {count}</span>
+                <span key={plan} className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">{plan} {count}</span>
               ))}
               {Object.keys(byPlan).length === 0 && <span className="text-xs text-slate-500">Belum ada tenant</span>}
             </div>
@@ -99,7 +99,7 @@ export default async function TenantsPage() {
         </Card>
       </div>
 
-      <Card className="rounded-2xl border-violet-100 shadow-sm">
+      <Card className="rounded-2xl border-green-100 shadow-sm">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-900 text-white"><Building2 className="h-4 w-4" /></span>
@@ -128,7 +128,7 @@ export default async function TenantsPage() {
                     <tr key={t.id} className="border-t transition hover:bg-slate-50/50">
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2">
-                          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-xs font-bold text-white">{t.name.slice(0, 1).toUpperCase()}</span>
+                          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-xs font-bold text-white">{t.name.slice(0, 1).toUpperCase()}</span>
                           <div>
                             <div className="font-medium leading-none">{t.name}</div>
                             <div className="text-xs text-slate-500">{t.slug} • {t.billingEmail ?? "-"} • {new Date(t.createdAt).toLocaleDateString("id-ID")}</div>

@@ -6,32 +6,41 @@ import Link from "next/link";
 import { VerificationActions } from "./verifications-client";
 import { ShieldCheck, Clock, Building2, Mail, ArrowUpRight, AlertTriangle } from "lucide-react";
 
-export default async function VerificationsPage() {
-  const pending = await prisma.verificationRequest.findMany({
-    where: { status: "PENDING" },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    include: { tenant: true },
-  });
-
-  const totalPending = pending.length;
-  const proCount = pending.filter((v) => v.plan === "PRO").length;
-  const enterpriseCount = pending.filter((v) => v.plan === "ENTERPRISE").length;
+export default async function VerificationsPage({ searchParams }: { searchParams?: Promise<{ page?: string }> }) {
+  const sp = searchParams ? await searchParams : {};
+  const page = Math.max(1, parseInt(sp.page || "1", 10) || 1);
+  const take = 50;
+  const skip = (page - 1) * take;
+  const [pending, totalPending, proTotal, enterpriseTotal] = await Promise.all([
+    prisma.verificationRequest.findMany({
+      where: { status: "PENDING" },
+      orderBy: { createdAt: "desc" },
+      take,
+      skip,
+      include: { tenant: true },
+    }),
+    prisma.verificationRequest.count({ where: { status: "PENDING" } }),
+    prisma.verificationRequest.count({ where: { status: "PENDING", plan: "PRO" } }),
+    prisma.verificationRequest.count({ where: { status: "PENDING", plan: "ENTERPRISE" } }),
+  ]);
+  const proCount = proTotal;
+  const enterpriseCount = enterpriseTotal;
+  const totalPages = Math.max(1, Math.ceil(totalPending / take));
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white sm:p-8">
+      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-green-950 via-emerald-950 to-teal-950 p-6 text-white sm:p-8">
         <div className="absolute -right-10 -top-10 h-[300px] w-[300px] rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-green-500/20 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-lg">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-lg">
               <ShieldCheck className="h-6 w-6" />
             </span>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">Verifikasi Pendaftar Baru</h1>
-              <p className="text-sm text-violet-200">Semua pendaftar (FREE/PRO/ENTERPRISE) perlu verifikasi superadmin — FREE 45 trial setelah disetujui</p>
+              <p className="text-sm text-green-200">Semua pendaftar (FREE/PRO/ENTERPRISE) perlu verifikasi superadmin — FREE 45 trial setelah disetujui</p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">● {totalPending} Menunggu</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">{pending.filter((v) => v.plan === "FREE").length} FREE • {proCount} PRO • {enterpriseCount} ENTERPRISE</span>
@@ -40,7 +49,7 @@ export default async function VerificationsPage() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button asChild size="sm" className="rounded-full bg-white text-violet-700 hover:bg-violet-50">
+            <Button asChild size="sm" className="rounded-full bg-white text-green-700 hover:bg-green-50">
               <Link href="/superadmin/tenants">Kelola Tenant →</Link>
             </Button>
           </div>
@@ -49,22 +58,22 @@ export default async function VerificationsPage() {
 
       {/* KPI */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="overflow-hidden border-0 bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg">
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center justify-between text-sm font-medium text-violet-100">
+            <CardTitle className="flex items-center justify-between text-sm font-medium text-green-100">
               <span className="flex items-center gap-2"><Clock className="h-4 w-4" /> Menunggu Verifikasi</span>
               <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{totalPending}</div>
-            <div className="mt-1 text-xs text-violet-200">Butuh aksi Setujui / Tolak + alasan</div>
+            <div className="mt-1 text-xs text-green-200">Butuh aksi Setujui / Tolak + alasan</div>
           </CardContent>
         </Card>
-        <Card className="border-violet-100 shadow-sm">
+        <Card className="border-green-100 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><Building2 className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-green-100 text-green-600"><Building2 className="h-4 w-4" /></span>
               PRO
             </CardTitle>
           </CardHeader>
@@ -87,13 +96,13 @@ export default async function VerificationsPage() {
         </Card>
       </div>
 
-      <Card className="rounded-2xl border-violet-100 shadow-sm">
+      <Card className="rounded-2xl border-green-100 shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-900 text-white"><ShieldCheck className="h-4 w-4" /></span>
             Pendaftar Menunggu — {pending.length}
           </CardTitle>
-          <Badge variant="secondary" className="rounded-full font-mono">{pending.length} pending</Badge>
+          <Badge variant="secondary" className="rounded-full font-mono">{totalPending} pending • hal {page}/{totalPages}</Badge>
         </CardHeader>
         <CardContent>
           {pending.length === 0 ? (
@@ -121,7 +130,7 @@ export default async function VerificationsPage() {
                       <td className="px-3 py-3 text-xs text-slate-600">{new Date(v.createdAt).toLocaleString("id-ID")}</td>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-2">
-                          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-indigo-600 text-xs font-bold text-white">{(v.tenant?.name ?? v.tenantId).slice(0, 1).toUpperCase()}</span>
+                          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-600 to-teal-700 text-xs font-bold text-white">{(v.tenant?.name ?? v.tenantId).slice(0, 1).toUpperCase()}</span>
                           <div>
                             <div className="font-medium leading-none">{v.tenant?.name ?? v.tenantId}</div>
                             <div className="text-xs text-slate-500">{v.tenant?.slug ?? "-"}</div>
@@ -138,7 +147,16 @@ export default async function VerificationsPage() {
               </table>
             </div>
           )}
-          <div className="mt-3 flex items-start gap-2 rounded-xl bg-violet-50 p-3 text-xs leading-relaxed text-violet-700">
+          {totalPages > 1 && (
+            <div className="mt-4 flex items-center justify-between text-xs">
+              <span className="text-slate-500">Halaman {page} dari {totalPages} • {totalPending} total</span>
+              <div className="flex gap-2">
+                {page > 1 && <Link href={`/superadmin/verifications?page=${page - 1}`} className="rounded-full border px-3 py-1 hover:bg-slate-50">← Sebelumnya</Link>}
+                {page < totalPages && <Link href={`/superadmin/verifications?page=${page + 1}`} className="rounded-full border px-3 py-1 hover:bg-slate-50">Berikutnya →</Link>}
+              </div>
+            </div>
+          )}
+          <div className="mt-3 flex items-start gap-2 rounded-xl bg-green-50 p-3 text-xs leading-relaxed text-green-700">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>Semua pendaftar perlu Setujui untuk aktif — FREE 45 trial, PRO/ENTERPRISE 176/225 penuh + email notifikasi. Tolak perlu alasan.</span>
           </div>

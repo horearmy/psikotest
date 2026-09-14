@@ -8,6 +8,17 @@ export const POST = requireAuth("ADMIN", "SUPER_ADMIN")(async (req, session) => 
   if (!versionId || !decision) return NextResponse.json({ error: "versionId decision wajib" }, { status: 400 });
   if (!["APPROVED", "REVISION_REQUESTED", "REJECTED"].includes(decision)) return NextResponse.json({ error: "decision invalid" }, { status: 400 });
 
+  const version = await prisma.assessmentVersion.findUnique({
+    where: { id: versionId },
+    select: { id: true, assessment: { select: { tenantId: true } } },
+  });
+  if (!version) return NextResponse.json({ error: "Version tidak ditemukan" }, { status: 404 });
+  if (version.assessment.tenantId == null) {
+    if (session.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Version global hanya boleh direview oleh Superadmin" }, { status: 403 });
+  } else if (version.assessment.tenantId !== session.tenantId) {
+    return NextResponse.json({ error: "Bukan version milik tenant Anda" }, { status: 403 });
+  }
+
   const review = await prisma.assessmentReview.create({ data: { versionId, reviewerId: session.id, decision, comments: comments ?? null } });
 
   const statusMap: Record<string, string> = { APPROVED: "APPROVED", REVISION_REQUESTED: "REVISION_REQUESTED", REJECTED: "REJECTED" };

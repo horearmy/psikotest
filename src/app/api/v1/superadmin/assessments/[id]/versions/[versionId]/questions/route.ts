@@ -17,8 +17,18 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
     return NextResponse.json({ error: "Hanya bisa tambah soal di versi DRAFT" }, { status: 400 });
   }
 
-  const body = await req.json();
-  const { sectionId, sequence, prompt, responseType, stimulusType = "NONE", stimulusUrl, stimulusText, required = true, scoringReference, options } = body;
+  const body = await req.json() as Record<string, unknown>;
+  const sectionId = body.sectionId as string | undefined;
+  const sequence = body.sequence as number | undefined;
+  const prompt = body.prompt as string | undefined;
+  const responseType = body.responseType as string | undefined;
+  const stimulusType = (body.stimulusType as string | undefined) ?? "NONE";
+  const stimulusUrl = body.stimulusUrl as string | undefined;
+  const stimulusText = body.stimulusText as string | undefined;
+  const required = (body.required as boolean | undefined) ?? true;
+  const scoringReference = body.scoringReference as unknown;
+  const options = body.options as unknown;
+  const variant = body.variant as string | null | undefined;
 
   if (!sectionId || !prompt || !responseType || sequence === undefined) {
     return NextResponse.json({ error: "sectionId, prompt, responseType, sequence wajib" }, { status: 400 });
@@ -28,9 +38,14 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
 
   const section = await prisma.assessmentSection.findFirst({ where: { id: sectionId, versionId } });
   if (!section) return NextResponse.json({ error: "Section tidak ditemukan untuk version ini" }, { status: 404 });
+  const isME = section.name.startsWith("ME");
+  const cleanVariant = isME ? (typeof variant === "string" && ["ME-A","ME-B","ME-C"].includes(variant) ? variant : null) : null;
+  if (isME && !cleanVariant) return NextResponse.json({ error: "ME wajib variant ME-A/B/C" }, { status: 400 });
 
   let stimulusAssetId: string | null = null;
   if (stimulusType === "IMAGE" && stimulusUrl) {
+    const { isSafeStimulusUrl } = await import("@/lib/safe-url");
+    if (!isSafeStimulusUrl(String(stimulusUrl))) return NextResponse.json({ error: "stimulusUrl tidak valid atau host terblokir" }, { status: 400 });
     const asset = await prisma.stimulusAsset.create({ data: { key: `stim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, url: String(stimulusUrl), mimeType: "image/*" } });
     stimulusAssetId = asset.id;
   }
@@ -48,7 +63,8 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
           stimulusAssetId,
           stimulusText: stimulusText ? String(stimulusText) : null,
           required: Boolean(required),
-          scoringReference: scoringReference ?? null,
+          scoringReference: (scoringReference as never) ?? null,
+          variant: cleanVariant,
         },
       });
 

@@ -156,19 +156,25 @@ async function main() {
     if (!sec) continue;
     const q = await prisma.question.findFirst({ where: { versionId: version.id, sectionId: sec.id, sequence: u.seq } });
     if (!q) continue;
+    const existingRef = q.scoringReference as { status?: string; correctValue?: string | null; rubricMap?: unknown } | null;
+    const isVerified = existingRef?.status === "VERIFIED" || (existingRef?.correctValue != null && existingRef?.status !== "REVIEW_REQUIRED");
+    const isGE = u.group === "GE";
+    const updateData: Record<string, unknown> = {
+      prompt: u.prompt,
+      responseType: u.responseType as never,
+    };
+    if (!isVerified) {
+      updateData.scoringReference = isGE ? { rubric: "GE-1.0", maxScore: 2, status: "REVIEW_REQUIRED" } : { correctValue: null, status: "REVIEW_REQUIRED" };
+    }
     await prisma.question.update({
       where: { id: q.id },
-      data: {
-        prompt: u.prompt,
-        responseType: u.responseType as never,
-        scoringReference: { status: "REVIEW_REQUIRED" },
-      },
+      data: updateData,
     });
     if (u.options && u.options.length > 0) {
       await prisma.questionOption.deleteMany({ where: { questionId: q.id } });
-      const opts = u.options.map((label, idx) => ({
+      const opts = u.options.map((text, idx) => ({
         questionId: q.id,
-        label: String.fromCharCode(65 + idx),
+        label: text,
         value: String.fromCharCode(65 + idx),
         sequence: idx + 1,
         isCorrect: false,

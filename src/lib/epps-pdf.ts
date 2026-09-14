@@ -28,12 +28,12 @@ export async function generateEppsPdf(data: {
   };
 
   // Header
-  draw("LAPORAN HASIL TES EPPS", { size: 14, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw("LAPORAN HASIL TES EPPS", { size: 14, f: bold, color: rgb(0.03, 0.45, 0.32) });
   draw("EDWARD'S PERSONAL PREFERENCE SCHEDULE - 225 Pasang A/B", { size: 8, color: rgb(0.4, 0.4, 0.4) });
   draw(`Peserta: ${data.participant} - Tgl Tes: ${data.testDate} - Durasi: ${data.duration} - ID: ${data.reportId.slice(0, 8).toUpperCase()}`, { size: 8 });
   y -= 4;
   // Lembar jawaban 3 blok
-  draw("LEMBAR JAWABAN - 225 ITEM (3 BLOK)", { size: 10, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw("LEMBAR JAWABAN - 225 ITEM (3 BLOK)", { size: 10, f: bold, color: rgb(0.03, 0.45, 0.32) });
   const blocks: Array<[number, number, string]> = [[1, 75, "BLOK 1 - 1 s.d. 75"], [76, 150, "BLOK 2 - 76 s.d. 150"], [151, 225, "BLOK 3 - 151 s.d. 225"]];
   for (const [s, e, title] of blocks) {
     draw(title, { size: 8, f: bold });
@@ -51,7 +51,7 @@ export async function generateEppsPdf(data: {
   }
 
   // Tabel skor
-  draw("TABEL SKOR - r, c, s, Persentil, Kategori, Profil (Mean 14)", { size: 10, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw("TABEL SKOR - r, c, s, Persentil, Kategori, Profil (Mean 14)", { size: 10, f: bold, color: rgb(0.03, 0.45, 0.32) });
   draw("Kode | Variabel        |  r |  c |  s | Pctl | Kategori      | Profil | Interpretasi", { size: 7, f: bold, color: rgb(0.3, 0.3, 0.3) });
   for (const sc of data.scales) {
     const r = sc.r ?? 0, c = sc.c ?? 0, s = sc.raw ?? 0;
@@ -64,13 +64,13 @@ export async function generateEppsPdf(data: {
 
   // Grafik sederhana - halaman baru
   page = pdf.addPage([pageW, pageH]); y = pageH - 40;
-  draw("GRAFIK PROFIL - Persentil 15 Skala", { size: 10, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw("GRAFIK PROFIL - Persentil 15 Skala", { size: 10, f: bold, color: rgb(0.03, 0.45, 0.32) });
   for (const sc of data.scales) {
     const pct = sc.percentile ?? 0;
     const w = Math.max(2, Math.min(400, (pct / 100) * 400));
     const barY = y;
     page.drawRectangle({ x: 80, y: barY - 6, width: 400, height: 8, color: rgb(0.95, 0.95, 0.95), borderColor: rgb(0.85, 0.85, 0.85), borderWidth: 0.5 });
-    page.drawRectangle({ x: 80, y: barY - 6, width: w, height: 8, color: rgb(0.42, 0.15, 0.85) });
+    page.drawRectangle({ x: 80, y: barY - 6, width: w, height: 8, color: rgb(0.03, 0.45, 0.32) });
     page.drawText(`${sc.code}`, { x: 40, y: barY - 4, size: 7, font });
     page.drawText(`${sc.percentile ?? "-"}%`, { x: 490, y: barY - 4, size: 7, font });
     y -= 12;
@@ -78,7 +78,7 @@ export async function generateEppsPdf(data: {
 
   // Interpretasi 15 aspek - halaman baru
   page = pdf.addPage([pageW, pageH]); y = pageH - 40;
-  draw("INTERPRETASI KUALITATIF - 15 Aspek (Tinggi vs Rendah)", { size: 10, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw("INTERPRETASI KUALITATIF - 15 Aspek (Tinggi vs Rendah)", { size: 10, f: bold, color: rgb(0.03, 0.45, 0.32) });
   const interpMap: Record<string, { high: string; low: string }> = {
     ACH: { high: "Ambisius, suka tantangan, berorientasi target", low: "Kurang dorongan maju, cepat menyerah" },
     DEF: { high: "Patuh, konformis, loyal otoritas", low: "Sulit dipengaruhi, kritis, mandiri" },
@@ -108,7 +108,7 @@ export async function generateEppsPdf(data: {
 
   // Kesimpulan naratif - halaman baru
   page = pdf.addPage([pageW, pageH]); y = pageH - 40;
-  draw("KESIMPULAN NARATIF", { size: 10, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw("KESIMPULAN NARATIF", { size: 10, f: bold, color: rgb(0.03, 0.45, 0.32) });
   const highs = data.scales.filter(s => (s as unknown as { profile?: string }).profile === "+").map(s => s.code).slice(0, 3).join(", ") || "-";
   const lows = data.scales.filter(s => (s as unknown as { profile?: string }).profile === "-").map(s => s.code).slice(0, 3).join(", ") || "-";
   draw(`Peserta ${data.participant} memiliki dorongan kuat pada ${highs} dan cenderung rendah pada ${lows}.`, { size: 8 });
@@ -117,7 +117,7 @@ export async function generateEppsPdf(data: {
 
   // Versi - halaman terakhir
   page = pdf.addPage([pageW, pageH]); y = pageH - 40;
-  draw("VERSI INSTRUMEN", { size: 10, f: bold, color: rgb(0.42, 0.15, 0.85) });
+  draw("VERSI INSTRUMEN", { size: 10, f: bold, color: rgb(0.03, 0.45, 0.32) });
   draw(`Instrumen: ${data.instrument.name} v${data.instrument.version} - Scoring key & norma versioned - Hasil immutable`, { size: 7, color: rgb(0.5, 0.5, 0.5) });
   draw(`ID: ${data.reportId} - Verifikasi di /reports/${data.reportId}`, { size: 7, color: rgb(0.4, 0.4, 0.4) });
   if (data.consistency.status !== "valid" && (data.consistency.score ?? 0) < 10) {

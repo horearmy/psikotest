@@ -54,16 +54,16 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white sm:p-8">
+      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-green-950 via-emerald-950 to-teal-950 p-6 text-white sm:p-8">
         <div className="absolute -right-10 -top-10 h-[300px] w-[300px] rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-green-500/20 blur-3xl" />
         <div className="relative flex items-center gap-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-lg">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-lg">
             <Settings className="h-6 w-6" />
           </span>
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Settings — Keamanan Superadmin</h1>
-            <p className="text-sm text-violet-200">Kelola MFA / Passkey ala DTMS • Enterprise security</p>
+            <p className="text-sm text-green-200">Kelola MFA / Passkey ala DTMS • Enterprise security</p>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">● {enabled === null ? "Memuat..." : enabled ? "MFA Aktif" : "MFA Nonaktif"}</span>
               <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">TOTP • WebAuthn siap</span>
@@ -85,19 +85,19 @@ export default function SettingsPage() {
             <div className="text-xs text-slate-600">{enabled ? "Login step-3 akan minta kode 6 digit" : "Belum aktif — generate QR untuk mengaktifkan"}</div>
           </CardContent>
         </Card>
-        <Card className="rounded-2xl border-violet-100 shadow-sm">
+        <Card className="rounded-2xl border-green-100 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><Smartphone className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-green-100 text-green-600"><Smartphone className="h-4 w-4" /></span>
               Authenticator
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-slate-600">Google Authenticator / Authy • Scan QR di bawah</CardContent>
         </Card>
-        <Card className="rounded-2xl border-blue-100 shadow-sm">
+        <Card className="rounded-2xl border-teal-100 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-blue-600"><KeyRound className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-teal-100 text-teal-600"><KeyRound className="h-4 w-4" /></span>
               Passkey
             </CardTitle>
           </CardHeader>
@@ -105,10 +105,10 @@ export default function SettingsPage() {
         </Card>
       </div>
 
-      <Card className="rounded-2xl border-violet-100 shadow-sm">
+      <Card className="rounded-2xl border-green-100 shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-600 text-white"><Lock className="h-4 w-4" /></span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-green-600 text-white"><Lock className="h-4 w-4" /></span>
             MFA TOTP
           </CardTitle>
           <Badge className={`rounded-full ${enabled ? "bg-emerald-600 text-white" : "bg-amber-500 text-white"}`}>{enabled ? "Aktif" : "Nonaktif"}</Badge>
@@ -118,7 +118,7 @@ export default function SettingsPage() {
             <Button onClick={() => void setup()} className="rounded-full">Generate QR & Secret</Button>
             {enabled !== null && <span className="inline-flex items-center rounded-full bg-slate-50 px-3 py-1 text-xs text-slate-600">Status: {enabled ? "Aktif ✅" : "Nonaktif"}</span>}
           </div>
-          {secret && <div className="rounded-xl border bg-slate-50 p-3 text-xs break-all">Secret: <code className="font-mono font-bold text-violet-700">{secret}</code></div>}
+          {secret && <div className="rounded-xl border bg-slate-50 p-3 text-xs break-all">Secret: <code className="font-mono font-bold text-green-700">{secret}</code></div>}
           {qr && <img src={qr} alt="QR" className="h-48 w-48 rounded-2xl border shadow-sm" />}
           {/* qr = data URI base64 dari TOTP library */}
           <form onSubmit={(e) => { void verify(e); }} className="flex flex-wrap gap-2">
@@ -126,14 +126,14 @@ export default function SettingsPage() {
             <Button type="submit" variant="outline" className="rounded-full">Verifikasi & Aktifkan</Button>
           </form>
           {msg && <div className={`rounded-xl p-3 text-sm ${msg.includes("aktif") || msg.includes("Aktif") ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{msg}</div>}
-          <div className="rounded-xl bg-violet-50 p-3 text-xs leading-relaxed text-violet-700">Scan QR dengan Google Authenticator / Authy. Setelah aktif, login superadmin akan minta kode 6 digit di step 3.</div>
+          <div className="rounded-xl bg-green-50 p-3 text-xs leading-relaxed text-green-700">Scan QR dengan Google Authenticator / Authy. Setelah aktif, login superadmin akan minta kode 6 digit di step 3.</div>
         </CardContent>
       </Card>
 
-      <Card className="rounded-2xl border-blue-100 shadow-sm">
+      <Card className="rounded-2xl border-teal-100 shadow-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-600 text-white"><KeyRound className="h-4 w-4" /></span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-teal-600 text-white"><KeyRound className="h-4 w-4" /></span>
             Passkey (WebAuthn)
           </CardTitle>
         </CardHeader>

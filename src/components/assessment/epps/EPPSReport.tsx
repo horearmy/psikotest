@@ -39,7 +39,7 @@ const validity = consistency?.status === "valid" || (consistency?.score ?? 0) >=
   return (
     <div className="space-y-4">
       <Card className="overflow-hidden">
-        <div className="bg-gradient-to-r from-violet-700 to-indigo-600 px-4 py-3 text-white">
+        <div className="bg-gradient-to-r from-emerald-700 to-teal-700 px-4 py-3 text-white">
 <div className="text-sm font-bold">LAPORAN HASIL TES EPPS</div>
         </div>
         <CardContent className="grid gap-2 p-4 text-xs sm:grid-cols-3">
@@ -57,7 +57,7 @@ const validity = consistency?.status === "valid" || (consistency?.score ?? 0) >=
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-violet-50 text-left text-[11px] text-slate-600"><tr><th className="px-1.5 py-1.5">Kode</th><th className="px-1.5 py-1.5">Variabel</th><th className="px-1.5 py-1.5 text-center">r (A)</th><th className="px-1.5 py-1.5 text-center">c (B)</th><th className="px-1.5 py-1.5 text-center">s (Raw)</th><th className="px-1.5 py-1.5 text-center">Pctl</th><th className="px-1.5 py-1.5">Kategori</th><th className="px-1.5 py-1.5 text-center">Profil</th></tr></thead>
+              <thead className="bg-green-50 text-left text-[11px] text-slate-600"><tr><th className="px-1.5 py-1.5">Kode</th><th className="px-1.5 py-1.5">Variabel</th><th className="px-1.5 py-1.5 text-center">r (A)</th><th className="px-1.5 py-1.5 text-center">c (B)</th><th className="px-1.5 py-1.5 text-center">s (Raw)</th><th className="px-1.5 py-1.5 text-center">Pctl</th><th className="px-1.5 py-1.5">Kategori</th><th className="px-1.5 py-1.5 text-center">Profil</th></tr></thead>
               <tbody>
                 {scales.map((s) => (
                   <tr key={s.code} className="border-t">
@@ -105,7 +105,7 @@ const validity = consistency?.status === "valid" || (consistency?.score ?? 0) >=
                     <span className="w-10 font-mono font-medium">{s.code}</span>
                     <div className="flex-1">
                       <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-                        <div className="h-3 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600" style={{ width: `${w}%` }} />
+                        <div className="h-3 rounded-full bg-gradient-to-r from-emerald-600 to-teal-700" style={{ width: `${w}%` }} />
                       </div>
                     </div>
                     <span className="w-8 text-right font-mono">{s.raw ?? "—"}</span>
@@ -142,7 +142,7 @@ const validity = consistency?.status === "valid" || (consistency?.score ?? 0) >=
         </CardContent>
       </Card>
 
-      <Card className="border-violet-200 bg-violet-50">
+      <Card className="border-green-200 bg-green-50">
         <CardHeader><CardTitle className="text-sm">Kesimpulan Naratif — Mudah Dipahami</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm leading-relaxed text-slate-700">
           {(() => {

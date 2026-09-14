@@ -64,11 +64,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const token = await signToken({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: null });
+    const token = await signToken({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: null }, { expiresIn: "2h" });
     const res = NextResponse.json({ success: true });
     const isProd = process.env.NODE_ENV === "production";
-    if (isProd) res.cookies.set("__Host-app_token", token, { httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: 60 * 60 * 12 });
-    res.cookies.set("app_token", token, { httpOnly: true, secure: isProd, sameSite: "strict", path: "/", maxAge: 60 * 60 * 12 });
+    if (isProd) res.cookies.set("__Host-app_token", token, { httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: 60 * 60 * 2 });
+    res.cookies.set("app_token", token, { httpOnly: true, secure: isProd, sameSite: "strict", path: "/", maxAge: 60 * 60 * 2 });
     res.cookies.set("csrf_token", crypto.randomUUID().replaceAll("-", ""), { httpOnly: false, secure: isProd, sameSite: "lax", path: "/" });
     return res;
   }
@@ -90,11 +90,11 @@ export async function POST(req: NextRequest) {
     } catch {
       return NextResponse.json({ error: "Kode MFA tidak valid" }, { status: 401 });
     }
-      const token = await signToken({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: null });
+      const token = await signToken({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: null }, { expiresIn: "2h" });
       const res = NextResponse.json({ success: true });
       const isProd2 = process.env.NODE_ENV === "production";
-      if (isProd2) res.cookies.set("__Host-app_token", token, { httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: 60 * 60 * 12 });
-      res.cookies.set("app_token", token, { httpOnly: true, secure: isProd2, sameSite: "strict", path: "/", maxAge: 60 * 60 * 12 });
+      if (isProd2) res.cookies.set("__Host-app_token", token, { httpOnly: true, secure: true, sameSite: "strict", path: "/", maxAge: 60 * 60 * 2 });
+      res.cookies.set("app_token", token, { httpOnly: true, secure: isProd2, sameSite: "strict", path: "/", maxAge: 60 * 60 * 2 });
       res.cookies.set("csrf_token", crypto.randomUUID().replaceAll("-", ""), { httpOnly: false, secure: isProd2, sameSite: "lax", path: "/" });
       return res;
     } catch {

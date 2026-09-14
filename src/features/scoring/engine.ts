@@ -1,3 +1,8 @@
+/**
+ * @deprecated Gunakan engine spesialis di src/lib/assessment/{ist,epps,pauli}/engine.ts
+ * atau factory di src/lib/assessment/factory.ts — file ini legacy generic scorer
+ * dipertahankan untuk kompatibilitas, akan dikonsolidasi via factory di rilis berikutnya.
+ */
 import { prisma } from "@/lib/prisma";
 
 export type ScoringInput = {
@@ -11,7 +16,7 @@ export async function scoreSession({ sessionId }: ScoringInput) {
       assessmentVersion: {
         include: { scoringRules: true, interpretationRules: true, dimensions: true, normTables: true },
       },
-      answers: { include: { question: { include: { options: true } } } },
+      answers: { include: { question: { include: { options: true } }, reviewTask: true } },
     },
   });
   if (!session) throw new Error("Session not found");
@@ -36,27 +41,48 @@ export async function scoreSession({ sessionId }: ScoringInput) {
     if (q.responseType === "SINGLE_CHOICE" || q.responseType === "TRUE_FALSE" || q.responseType === "IMAGE_CHOICE") {
       const val = typeof resp === "string" ? resp : (resp as { value?: string })?.value;
       const opt = q.options.find((o) => o.value === val);
-      if (opt?.isCorrect) points = opt.scoreValue ?? scoringRef?.points ?? 1;
+      if (opt?.isCorrect) points = opt.scoreValue ? opt.scoreValue : (scoringRef?.points ?? 1);
       else if (val === scoringRef?.correctValue) points = scoringRef?.points ?? 1;
     } else if (q.responseType === "MULTIPLE_CHOICE") {
       const vals = Array.isArray(resp) ? resp : [];
       for (const v of vals as string[]) {
         const opt = q.options.find((o) => o.value === v);
-        if (opt?.isCorrect) points += opt.scoreValue ?? 1;
+        if (opt?.isCorrect) points += opt.scoreValue ? opt.scoreValue : 1;
       }
-    } else if (q.responseType === "LIKERT" || q.responseType === "RATING" || q.responseType === "NUMERIC") {
+    } else if (q.responseType === "LIKERT" || q.responseType === "RATING") {
       const num = typeof resp === "number" ? resp : Number((resp as { value?: unknown })?.value ?? resp);
       if (!Number.isNaN(num)) {
         const maxScore = scoringRef?.maxScore ? Number(scoringRef.maxScore) : 5;
-        // Nilai sudah pada skala 0-maxScore, clamp langsung
         points = Math.max(0, Math.min(maxScore, num));
       }
+    } else if (q.responseType === "NUMERIC") {
+      // IST RA/ZR: binary 1 jika angka cocok dengan correctValue, bukan clamp rating
+      const rawResp = typeof resp === "string" ? resp : (resp as { value?: unknown })?.value ?? resp;
+      const respStr = rawResp != null ? String(rawResp).trim() : "";
+      const correctStr = scoringRef?.correctValue != null ? String(scoringRef.correctValue).trim() : null;
+      if (correctStr != null && correctStr !== "") {
+        const respNum = Number(respStr);
+        const correctNum = Number(correctStr);
+        const isCorrect = respStr === correctStr || (!isNaN(respNum) && !isNaN(correctNum) && respNum === correctNum);
+        points = isCorrect ? (scoringRef?.points ? Number(scoringRef.points) : 1) : 0;
+      } else {
+        const num = Number(respStr);
+        if (!Number.isNaN(num)) {
+          const maxScore = scoringRef?.maxScore ? Number(scoringRef.maxScore) : 5;
+          points = Math.max(0, Math.min(maxScore, num));
+        }
+      }
     } else if (q.responseType === "TEXT") {
-      // TEXT / GE (scoringMode ge_semantic) butuh review manusia — jangan auto 0 diam-diam
-      points = 0;
-      const isSemantic = meta?.scoringMode === "ge_semantic" || !!scoringRef?.rubric;
-      if (isSemantic) {
-        pendingReviewAnswers.push({ answerId: ans.id, questionId: q.id, rubric: scoringRef?.rubric ?? undefined });
+      // TEXT / GE (scoringMode ge_semantic) butuh review manusia.
+      const task = ans.reviewTask;
+      if (task?.status === "RESOLVED" && typeof task.score === "number") {
+        points = task.score;
+      } else {
+        points = 0;
+        const isSemantic = meta?.scoringMode === "ge_semantic" || !!scoringRef?.rubric;
+        if (isSemantic) {
+          pendingReviewAnswers.push({ answerId: ans.id, questionId: q.id, rubric: scoringRef?.rubric ?? undefined });
+        }
       }
     }
 
@@ -112,7 +138,7 @@ let percentile: number | undefined;
     const existing = await tx.result.findUnique({ where: { sessionId } });
     if (existing) {
       await tx.resultDimension.deleteMany({ where: { resultId: existing.id } });
-      await tx.humanReviewTask.deleteMany({ where: { sessionId } });
+      await tx.humanReviewTask.deleteMany({ where: { sessionId, status: "PENDING" } });
       const updated = await tx.result.update({
         where: { sessionId },
         data: { rawScore, standardScore, percentile, classification, methodologySnapshot, metadata: { ...(existing.metadata as object | null ?? {}), needsReview, pendingReviewCount: pendingReviewAnswers.length }, assessmentVersionId: version.id, userId: session.userId },
@@ -134,6 +160,18 @@ let percentile: number | undefined;
         });
       }
       await tx.assessmentSession.update({ where: { id: sessionId }, data: { status: "SCORED", completedAt: new Date() } });
+      if (pendingReviewAnswers.length > 0) {
+        await tx.humanReviewTask.createMany({
+          data: pendingReviewAnswers.map((p) => ({
+            sessionId,
+            questionId: p.questionId,
+            answerId: p.answerId,
+            rubric: p.rubric,
+            status: "PENDING",
+          })),
+          skipDuplicates: true,
+        });
+      }
       return updated;
     }
 

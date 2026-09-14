@@ -9,8 +9,8 @@ const categories = ["Kecerdasan", "Penalaran Mekanik", "Kepribadian", "Karier", 
 
 const assessments = [
   { slug: "pauli", category: "Tempat Kerja", name: "Pauli — Kraepelin Modifikasi", purpose: "60 menit • 20 interval × 3 menit • Pauligram + 9 skor turunan • Norma terpadu PANDUAN-PAULI-TERPADU-v1.0", duration: "60 menit", itemCount: 20, audience: "Tempat Kerja / HRD", imageUrl: "/images/pauli.png" },
-  { slug: "ist-amthauer", category: "Kecerdasan", name: "IST Amthauer — Intelligence Structure Test", purpose: "9 subtes SE/WA/AN/GE/RA/ZR/FA/WU/ME • 71 menit • WU 5 opsi A-E • FREE 45 soal trial (5 per subtest), Terdaftar 176 penuh", duration: "71 menit", itemCount: 176, audience: "Profesional", imageUrl: "/images/ist-intelligenz.png" },
-  { slug: "epps", category: "Kepribadian", name: "EPPS — Edwards Personal Preference Schedule", purpose: "225 pasangan A/B • 15 kebutuhan • 40-60 menit • Validitas 15 pasang, total 210", duration: "50 menit", itemCount: 225, audience: "Profesional" },
+  { slug: "ist-amthauer", category: "Kecerdasan", name: "IST Amthauer — Intelligence Structure Test", purpose: "9 subtes SE/WA/AN/GE/RA/ZR/FA/WU/ME • 72 menit • WU 5 opsi A-E • FREE 45 soal trial (5 per subtest), Terdaftar 176 penuh", duration: "72 menit", itemCount: 176, audience: "Profesional", imageUrl: "/images/ist-intelligenz.png" },
+  { slug: "epps", category: "Kepribadian", name: "EPPS — Edwards Personal Preference Schedule", purpose: "225 pasangan A/B • 15 kebutuhan • 40-60 menit • Validitas 15 pasang, total 210", duration: "50 menit", itemCount: 225, audience: "Profesional", imageUrl: "/images/epps.png" },
   { slug: "cfit-sample", category: "Kecerdasan", name: "CFIT — Sample", purpose: "Non-verbal fluid reasoning (placeholder)", duration: "30 menit", itemCount: 40, audience: "Profesional" },
 ];
 

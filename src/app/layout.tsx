@@ -23,11 +23,12 @@ export const metadata: Metadata = {
 };
 
 import { ImpersonateBanner } from "@/components/impersonate-banner";
+import { NotificationToastProvider } from "@/components/notifications/notification-toast";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[#fcfcf9] text-slate-900"><ImpersonateBanner />{children}</body>
+      <body className="min-h-full flex flex-col bg-[#fcfcf9] text-slate-900"><ImpersonateBanner />{children}<NotificationToastProvider /></body>
     </html>
   );
 }

@@ -2,7 +2,7 @@ import type { NextRequest} from "next/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, logAudit } from "@/lib/api-guard";
-import { signToken } from "@/lib/auth";
+import { signImpersonateToken } from "@/lib/auth";
 
 export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
   const id = params?.id;
@@ -11,7 +11,7 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
   if (!tenant) return NextResponse.json({ error: "Tenant tidak ditemukan" }, { status: 404 });
   const adminUser = await prisma.user.findFirst({ where: { tenantId: id, role: "ADMIN" } });
   if (!adminUser) return NextResponse.json({ error: "Tidak ada ADMIN di tenant" }, { status: 404 });
-  const token = await signToken({ id: adminUser.id, name: adminUser.name, username: adminUser.username, role: adminUser.role, tenantId: adminUser.tenantId });
+  const token = await signImpersonateToken({ id: adminUser.id, name: adminUser.name, username: adminUser.username, role: adminUser.role, tenantId: adminUser.tenantId });
   const res = NextResponse.json({ success: true, tenant: tenant.name });
   res.cookies.set("impersonate", "true", { httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 15 });
   res.cookies.set("impersonate_tenant", tenant.slug, { httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 15 });

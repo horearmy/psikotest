@@ -102,11 +102,19 @@ export function BackLogoutConfirm({ isLoggedIn }: { isLoggedIn: boolean }) {
 
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (!isLoggedIn) return;
+      // Hanya tampilkan di halaman sesi tes, jangan di results/export (sudah selesai)
+      const path = window.location.pathname;
+      if (!path.includes("/assessment/") || !path.includes("/session")) return;
+      // Jangan halangi download PDF (fetch blob tidak trigger beforeunload, tapi jaga-jaga)
+      if (path.includes("/results/") || path.includes("/export")) return;
       e.preventDefault();
       e.returnValue = "Progress tes akan hilang jika meninggalkan halaman. Yakin?";
       return e.returnValue;
     };
-    window.addEventListener("beforeunload", onBeforeUnload);
+    // Hanya aktifkan beforeunload di halaman sesi
+    if (window.location.pathname.includes("/assessment/") && window.location.pathname.includes("/session")) {
+      window.addEventListener("beforeunload", onBeforeUnload);
+    }
     window.addEventListener("popstate", onPopState);
     return () => {
       window.removeEventListener("beforeunload", onBeforeUnload);

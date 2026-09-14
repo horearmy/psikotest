@@ -19,15 +19,22 @@ export const PATCH = requireAuth("SUPER_ADMIN")(async (req, session, params) => 
   if (description !== undefined) data.description = description ? String(description) : null;
   if (timeLimitSeconds !== undefined) data.timeLimitSeconds = timeLimitSeconds ? Number(timeLimitSeconds) : null;
   const updated = await prisma.assessmentSection.update({ where: { id: sectionId }, data });
-  // Auto-sync ke Published agar peserta langsung lihat (petunjuk non-scoring, aman)
+  // Auto-sync ke semua Published (termasuk trial 1.0-trial & current) agar demo & peserta langsung lihat
   const assessment = await prisma.assessment.findUnique({ where: { id: assessmentId } });
-  if (assessment?.currentVersionId && assessment.currentVersionId !== versionId) {
-    const pubSec = await prisma.assessmentSection.findFirst({ where: { versionId: assessment.currentVersionId, sequence: sec.sequence } });
+  const publishedVersions = await prisma.assessmentVersion.findMany({ where: { assessmentId, status: "PUBLISHED" }, select: { id: true } });
+  for (const pv of publishedVersions) {
+    if (pv.id === versionId) continue;
+    const pubSec = await prisma.assessmentSection.findFirst({ where: { versionId: pv.id, sequence: sec.sequence } });
     if (pubSec) {
       await prisma.assessmentSection.update({ where: { id: pubSec.id }, data });
-      await logAudit(session, "SECTION_INSTRUCTIONS_SYNCED_PUBLISHED", "ASSESSMENT", { newData: { pubSectionId: pubSec.id, fromSectionId: sectionId } }, req as NextRequest);
     }
   }
+  // Juga sync ke currentVersionId jika belum termasuk
+  if (assessment?.currentVersionId && !publishedVersions.some((pv) => pv.id === assessment.currentVersionId)) {
+    const curSec = await prisma.assessmentSection.findFirst({ where: { versionId: assessment.currentVersionId, sequence: sec.sequence } });
+    if (curSec) await prisma.assessmentSection.update({ where: { id: curSec.id }, data });
+  }
+  await logAudit(session, "SECTION_INSTRUCTIONS_SYNCED_PUBLISHED", "ASSESSMENT", { newData: { fromSectionId: sectionId, syncedPublishedCount: publishedVersions.length } }, req as NextRequest);
   return NextResponse.json(updated);
 });
 

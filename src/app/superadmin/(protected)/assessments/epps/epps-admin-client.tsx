@@ -17,7 +17,7 @@ export function EppsAdminClient() {
     const data = await res.json();
     setStatus(data);
   }
-  // eslint-disable-next-line react-hooks/set-state-in-effect
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch status sekali saat mount; [] disengaja karena fetchStatus definisinya stabil
   useEffect(() => { fetchStatus(); }, []);
 
   async function uploadScoringKey(e: React.ChangeEvent<HTMLInputElement>) {
@@ -87,7 +87,7 @@ export function EppsAdminClient() {
         <Card>
           <CardHeader><CardTitle className="text-sm">Upload Scoring Key JSON 225</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            <div className="rounded-xl bg-violet-50 p-2 text-[11px] text-violet-700">Format: {"{ \"1\": {\"A\":\"ACH\",\"B\":\"DEF\"}, ... \"225\": {\"A\":\"...\",\"B\":\"...\"} }"} — 15 skala ACH/DEF/ORD/EXH/AUT/AFF/INT/SUC/DOM/ABA/NUR/CHG/END/HET/AGG</div>
+            <div className="rounded-xl bg-green-50 p-2 text-[11px] text-green-700">Format: {"{ \"1\": {\"A\":\"ACH\",\"B\":\"DEF\"}, ... \"225\": {\"A\":\"...\",\"B\":\"...\"} }"} — 15 skala ACH/DEF/ORD/EXH/AUT/AFF/INT/SUC/DOM/ABA/NUR/CHG/END/HET/AGG</div>
             <input type="file" accept=".json" onChange={(e) => { void uploadScoringKey(e); }} disabled={loading} className="w-full rounded-xl border p-2 text-xs" />
             <Button size="sm" variant="outline" onClick={() => void downloadTemplateScoring()} className="w-full rounded-full">Download Template JSON (5 contoh)</Button>
             <Button size="sm" variant="outline" onClick={() => void (async () => {
@@ -102,7 +102,7 @@ export function EppsAdminClient() {
         <Card>
           <CardHeader><CardTitle className="text-sm">Upload Norma Excel</CardTitle></CardHeader>
           <CardContent className="space-y-2">
-            <div className="rounded-xl bg-blue-50 p-2 text-[11px] text-blue-700">Excel header: population | rawScore | percentile — 15 skala × raw 0-28 → 5 kategori (≥95,90-94,16-89,5-15,≤4)</div>
+            <div className="rounded-xl bg-teal-50 p-2 text-[11px] text-teal-700">Excel header: population | rawScore | percentile — 15 skala × raw 0-28 → 5 kategori (≥95,90-94,16-89,5-15,≤4)</div>
             <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => { void uploadNorma(e); }} disabled={loading} className="w-full rounded-xl border p-2 text-xs" />
             <Button size="sm" variant="outline" onClick={() => void downloadTemplateNorma()} className="w-full rounded-full">Download Template CSV</Button>
             <div className="text-[11px] text-slate-500">Atau upload JSON {"{ rows: [{population, rawScore, percentile}] }"} via API</div>
@@ -111,7 +111,7 @@ export function EppsAdminClient() {
       </div>
 
       {msg && <div className="rounded-xl border bg-white p-3 text-xs text-slate-600">{msg}</div>}
-      <div className="rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-700">Setelah upload 225 + norma, grafik EPPS akan tampil persentil (bukan raw 0 pending). PDF 7 halaman siap di <code>/api/v1/results/[id]/export?format=pdf</code></div>
+      <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-700">Setelah upload 225 + norma, grafik EPPS akan tampil persentil (bukan raw 0 pending). PDF 7 halaman siap di <code>/api/v1/results/[id]/export?format=pdf</code></div>
     </div>
   );
 }

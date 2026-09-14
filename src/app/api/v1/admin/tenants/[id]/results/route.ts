@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/api-guard";
 
-export const GET = requireAuth("SUPER_ADMIN")(async (_req, _session, params) => {
+export const GET = requireAuth("SUPER_ADMIN")(async (req, _session, params) => {
   const id = params?.id;
   if (!id) return NextResponse.json({ error: "id wajib" }, { status: 400 });
+  const page = Math.max(1, parseInt(new URL(req.url).searchParams.get("page") || "1", 10) || 1);
+  const take = 50;
+  const skip = (page - 1) * take;
 
   const tenant = await prisma.tenant.findUnique({ where: { id } });
   if (!tenant) return NextResponse.json({ error: "Tenant tidak ditemukan" }, { status: 404 });
@@ -14,9 +17,10 @@ export const GET = requireAuth("SUPER_ADMIN")(async (_req, _session, params) => 
       where: { session: { tenantId: id } },
       include: { session: { include: { user: true } }, assessmentVersion: { include: { assessment: true } }, dimensions: { include: { dimension: true } } },
       orderBy: { generatedAt: "desc" },
-      take: 50,
+      take,
+      skip,
     }),
-    prisma.assessmentSession.findMany({ where: { tenantId: id }, orderBy: { startedAt: "desc" }, take: 50, include: { user: true, assessmentVersion: { include: { assessment: true } } } }),
+    prisma.assessmentSession.findMany({ where: { tenantId: id }, orderBy: { startedAt: "desc" }, take, skip, include: { user: true, assessmentVersion: { include: { assessment: true } } } }),
     prisma.assessment.findMany({ where: { tenantId: id }, include: { _count: { select: { versions: true } } } }),
   ]);
 

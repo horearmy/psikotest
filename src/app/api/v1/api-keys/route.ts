@@ -15,11 +15,18 @@ export const GET = requireAuth("ADMIN")(async (req, session) => {
   return NextResponse.json(keys);
 });
 
+const ALLOWED_SCOPES = new Set(["READ", "WRITE", "ADMIN", "VIEWER", "EXAMINER"]);
+
 export const POST = requireAuth("ADMIN")(async (req, session) => {
   const tenantId = session.tenantId;
   if (!tenantId) return NextResponse.json({ error: "No tenant" }, { status: 400 });
   const { name, scopes = [], expiresAt } = await req.json();
   if (!name) return NextResponse.json({ error: "Name wajib" }, { status: 400 });
+  if (!Array.isArray(scopes)) return NextResponse.json({ error: "scopes harus array" }, { status: 400 });
+  for (const s of scopes) {
+    if (!ALLOWED_SCOPES.has(s) || s === "SUPER_ADMIN") return NextResponse.json({ error: `Scope tidak diizinkan: ${s}` }, { status: 400 });
+  }
+  if (scopes.includes("SUPER_ADMIN")) return NextResponse.json({ error: "SUPER_ADMIN scope tidak diizinkan via API key" }, { status: 403 });
   const rawKey = `psk_${crypto.randomBytes(24).toString("hex")}`;
   const keyHash = hashKey(rawKey);
   const created = await prisma.apiKey.create({ data: { tenantId, name, keyHash, scopes, expiresAt: expiresAt ? new Date(expiresAt) : null, createdBy: session.id } });

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/dashboard/page-header";
 import Link from "next/link";
 
 export default async function ProfilePage() {
@@ -18,17 +19,20 @@ export default async function ProfilePage() {
 
   return (
     <div className="w-full space-y-6">
-      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white sm:p-8">
-        <div className="absolute -right-10 -top-10 h-[200px] w-[200px] rounded-full bg-white/10 blur-3xl" />
-        <h1 className="text-2xl font-bold tracking-tight">Profil Akun — Enterprise</h1>
-        <p className="text-sm text-violet-200">Kelola identitas, tenant, dan akses • {tenant?.name ?? "—"} • {user.role}</p>
-        <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs backdrop-blur">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" /> {tenant?.plan ?? "FREE"} • {tenant?.active ? "Aktif" : "Nonaktif"}
-        </div>
-      </div>
+      <PageHeader
+        title="Profil Akun"
+        subtitle={`Kelola identitas, tenant, dan akses • ${tenant?.name ?? "—"} • ${user.role}`}
+        meta={
+          <>
+            <span className="rounded-full border border-green-200 bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">{tenant?.plan ?? "FREE"}</span>
+            <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${tenant?.active ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-100 text-slate-600"}`}>{tenant?.active ? "Aktif" : "Nonaktif"}</span>
+          </>
+        }
+        actions={<Button asChild size="sm" variant="outline" className="rounded-full"><Link href="/dashboard">← Dashboard</Link></Button>}
+      />
 
-      <Card>
-        <CardHeader><CardTitle>Informasi Personal</CardTitle></CardHeader>
+      <Card className="border-slate-200/80">
+        <CardHeader><CardTitle className="text-base">Informasi Personal</CardTitle></CardHeader>
         <CardContent className="grid gap-4 text-sm sm:grid-cols-2">
           <div>
             <div className="text-xs text-slate-500">Nama</div>
@@ -44,7 +48,7 @@ export default async function ProfilePage() {
           </div>
           <div>
             <div className="text-xs text-slate-500">Role</div>
-            <div className="inline-flex rounded-full bg-violet-50 px-2.5 py-1 font-mono text-xs font-semibold text-violet-700">{user.role}</div>
+            <div className="inline-flex rounded-full bg-green-50 px-2.5 py-1 font-mono text-xs font-semibold text-green-700">{user.role}</div>
           </div>
           <div>
             <div className="text-xs text-slate-500">Tenant</div>
@@ -58,8 +62,8 @@ export default async function ProfilePage() {
       </Card>
 
       {tenant && (
-        <Card>
-          <CardHeader><CardTitle>Informasi Tenant</CardTitle></CardHeader>
+        <Card className="border-slate-200/80">
+          <CardHeader><CardTitle className="text-base">Informasi Tenant</CardTitle></CardHeader>
           <CardContent className="grid gap-3 text-xs sm:grid-cols-2">
             <div className="flex justify-between border-b py-2"><span className="text-slate-500">Nama</span><span className="font-semibold">{tenant.name}</span></div>
             <div className="flex justify-between border-b py-2"><span className="text-slate-500">Slug</span><span className="font-mono font-semibold">{tenant.slug}</span></div>
@@ -69,8 +73,8 @@ export default async function ProfilePage() {
         </Card>
       )}
 
-      <Card>
-        <CardHeader><CardTitle>Akses & Batasan</CardTitle></CardHeader>
+      <Card className="border-slate-200/80">
+        <CardHeader><CardTitle className="text-base">Akses & Batasan</CardTitle></CardHeader>
         <CardContent className="text-xs leading-relaxed text-slate-600">
           {user.role === "PARTICIPANT" ? (
             <span>Akun <b>demo/PARTICIPANT</b> — akses terbatas: hanya <b>Tes Pauli</b>, <b>Laporan Pauli</b>, dan <b>Hasil Saya</b>. Tidak dapat mengelola tenant/billing. Hubungi ADMIN tenant untuk perluasan akses.</span>
@@ -79,11 +83,6 @@ export default async function ProfilePage() {
           )}
         </CardContent>
       </Card>
-
-      <div className="flex gap-2">
-        <Button asChild variant="outline"><Link href="/dashboard">← Kembali ke Dashboard</Link></Button>
-        <Button asChild><Link href="/assessment/pauli/report?demo=1">Lihat Laporan Pauli</Link></Button>
-      </div>
     </div>
   );
 }

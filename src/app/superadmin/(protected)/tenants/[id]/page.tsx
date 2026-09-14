@@ -7,8 +7,12 @@ import { Button } from "@/components/ui/button";
 import { TenantActions } from "./tenant-actions";
 import { Building2, Users, Activity, Award, FileText, Clock, ArrowLeft } from "lucide-react";
 
-export default async function TenantDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TenantDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ page?: string }> }) {
   const { id } = await params;
+  const sp = searchParams ? await searchParams : {};
+  const page = Math.max(1, parseInt(sp.page || "1", 10) || 1);
+  const take = 50;
+  const skip = (page - 1) * take;
   const tenant = await prisma.tenant.findUnique({ where: { id } });
   if (!tenant) redirect("/superadmin");
 
@@ -17,9 +21,10 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       where: { session: { tenantId: id } },
       include: { session: { include: { user: true } }, assessmentVersion: { include: { assessment: true } }, dimensions: { include: { dimension: true } } },
       orderBy: { generatedAt: "desc" },
-      take: 50,
+      take,
+      skip,
     }),
-    prisma.assessmentSession.findMany({ where: { tenantId: id }, include: { user: true, assessmentVersion: { include: { assessment: true } } }, orderBy: { startedAt: "desc" }, take: 50 }),
+    prisma.assessmentSession.findMany({ where: { tenantId: id }, include: { user: true, assessmentVersion: { include: { assessment: true } } }, orderBy: { startedAt: "desc" }, take, skip }),
     prisma.user.findMany({ where: { tenantId: id }, orderBy: { createdAt: "desc" } }),
   ]);
 
@@ -28,17 +33,17 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
 
   return (
     <div className="space-y-6">
-      <Link href="/superadmin/tenants" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-violet-700">
+      <Link href="/superadmin/tenants" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-green-700">
         <ArrowLeft className="h-4 w-4" /> Kembali ke Tenants
       </Link>
 
       {/* Header */}
-      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white sm:p-8">
+      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-green-950 via-emerald-950 to-teal-950 p-6 text-white sm:p-8">
         <div className="absolute -right-10 -top-10 h-[300px] w-[300px] rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-green-500/20 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-lg">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-lg">
               <Building2 className="h-6 w-6" />
             </span>
             <div>
@@ -49,7 +54,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
                   {tStatus}
                 </span>
               </div>
-              <p className="text-sm text-violet-200">{tenant.slug} • {tenant.plan} • {tenant.billingEmail ?? "-"} • Dibuat {new Date(tenant.createdAt).toLocaleDateString("id-ID")}</p>
+              <p className="text-sm text-green-200">{tenant.slug} • {tenant.plan} • {tenant.billingEmail ?? "-"} • Dibuat {new Date(tenant.createdAt).toLocaleDateString("id-ID")}</p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 <span className="rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">{results.length} Hasil</span>
                 <span className="rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">{sessions.length} Sesi</span>
@@ -62,32 +67,32 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="overflow-hidden border-0 bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg">
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-violet-100">
+            <CardTitle className="flex items-center gap-2 text-sm font-medium text-green-100">
               <Award className="h-4 w-4" /> Results
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{results.length}</div>
-            <div className="mt-1 text-xs text-violet-200">Avg score {avgScore}</div>
+            <div className="mt-1 text-xs text-green-200">Avg score {avgScore}</div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-0 bg-gradient-to-br from-blue-600 to-cyan-600 text-white shadow-lg">
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-teal-600 to-cyan-600 text-white shadow-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-blue-100">
+            <CardTitle className="flex items-center gap-2 text-sm font-medium text-teal-100">
               <Activity className="h-4 w-4" /> Sessions
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{sessions.length}</div>
-            <div className="mt-1 text-xs text-blue-100">{sessions.filter((s) => s.status === "IN_PROGRESS").length} berjalan</div>
+            <div className="mt-1 text-xs text-teal-100">{sessions.filter((s) => s.status === "IN_PROGRESS").length} berjalan</div>
           </CardContent>
         </Card>
-        <Card className="border-violet-100 shadow-sm">
+        <Card className="border-green-100 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><Users className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-green-100 text-green-600"><Users className="h-4 w-4" /></span>
               Avg Score
             </CardTitle>
           </CardHeader>
@@ -98,7 +103,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
         </Card>
       </div>
 
-      <Card className="rounded-2xl border-violet-100 shadow-sm">
+      <Card className="rounded-2xl border-green-100 shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-900 text-white"><FileText className="h-4 w-4" /></span>
@@ -132,7 +137,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
                       </td>
                       <td className="px-3 py-2.5 text-slate-700">{r.assessmentVersion.assessment.name}</td>
                       <td className="px-3 py-2.5 font-mono text-sm">{r.rawScore ?? "-"} {r.percentile ? <span className="text-slate-500">({r.percentile}%)</span> : ""}</td>
-                      <td className="px-3 py-2.5">{r.classification ? <Badge className="rounded-full bg-violet-600 text-white">{r.classification}</Badge> : <span className="text-slate-400">-</span>}</td>
+                      <td className="px-3 py-2.5">{r.classification ? <Badge className="rounded-full bg-green-600 text-white">{r.classification}</Badge> : <span className="text-slate-400">-</span>}</td>
                       <td className="px-3 py-2.5 text-right">
                         <Button asChild size="sm" variant="outline" className="rounded-full">
                           <Link href={`/superadmin/results/${r.id}`}>Lihat →</Link>
@@ -148,10 +153,10 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card className="rounded-2xl border-violet-100 shadow-sm">
+        <Card className="rounded-2xl border-green-100 shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><Users className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-green-100 text-green-600"><Users className="h-4 w-4" /></span>
               Users ({users.length})
             </CardTitle>
           </CardHeader>
@@ -168,10 +173,10 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
             )}
           </CardContent>
         </Card>
-        <Card className="rounded-2xl border-violet-100 shadow-sm">
+        <Card className="rounded-2xl border-green-100 shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-blue-600"><Clock className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-teal-100 text-teal-600"><Clock className="h-4 w-4" /></span>
               Recent Sessions
             </CardTitle>
           </CardHeader>

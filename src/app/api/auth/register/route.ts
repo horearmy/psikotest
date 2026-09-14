@@ -12,26 +12,36 @@ export async function POST(req: NextRequest) {
   const exists = await prisma.user.findFirst({ where: { OR: [{ username }, ...(email ? [{ email }] : [])] } });
   if (exists) return NextResponse.json({ error: "Username/email sudah dipakai" }, { status: 409 });
 
-  // Batasi FREE global maksimal 500 tenant
-  if (requestedPlan === "FREE") {
-    const freeCount = await prisma.tenant.count({ where: { plan: "FREE" } });
-    if (freeCount >= 500) return NextResponse.json({ error: "Kuota FREE penuh (500 tenant) — upgrade PRO" }, { status: 429 });
-  }
-
-  // Buat tenant baru per pendaftar
   const slugBase = (organizationName as string) || name;
   const slug = slugBase.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) + "-" + Math.random().toString(36).slice(2, 6);
-  const tenant = await prisma.tenant.create({
-    data: {
-      name: (organizationName as string) || `${name}'s Workspace`,
-      slug,
-      plan: requestedPlan,
-      status: "PENDING",
-      active: false,
-      billingEmail: (email as string) || null,
-      limits: requestedPlan === "FREE" ? ({ trial: true, istMaxQuestions: 45 } as unknown as never) : undefined,
-    },
-  });
+
+  let tenant: Awaited<ReturnType<typeof prisma.tenant.create>>;
+  try {
+    tenant = await prisma.$transaction(async (tx) => {
+      if (requestedPlan === "FREE") {
+        const freeCount = await tx.tenant.count({ where: { plan: "FREE" } });
+        if (freeCount >= 500) throw new Error("FREE_QUOTA_FULL");
+      }
+      const existingSlug = await tx.tenant.findUnique({ where: { slug } });
+      if (existingSlug) throw new Error("SLUG_COLLISION");
+      return tx.tenant.create({
+        data: {
+          name: (organizationName as string) || `${name}'s Workspace`,
+          slug,
+          plan: requestedPlan,
+          status: "PENDING",
+          active: false,
+          billingEmail: (email as string) || null,
+          limits: requestedPlan === "FREE" ? ({ trial: true, istMaxQuestions: 45, maxUsers: 3, maxSessions: 20 } as unknown as never) : undefined,
+        },
+      });
+    });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg === "FREE_QUOTA_FULL") return NextResponse.json({ error: "Kuota FREE penuh (500 tenant) — upgrade PRO" }, { status: 429 });
+    if (msg === "SLUG_COLLISION") return NextResponse.json({ error: "Slug collision — coba lagi" }, { status: 409 });
+    throw e;
+  }
   await prisma.verificationRequest.create({
     data: { tenantId: tenant.id, plan: requestedPlan, status: "PENDING", notes: "Menunggu verifikasi superadmin" },
   });

@@ -171,9 +171,6 @@ function QuestionPreview({ q, onClose }: { q: QDetail; onClose: () => void }) {
               {q.options.length===0 && <div className="text-xs text-slate-500">Tidak ada opsi</div>}
             </div>
           )}
-          <div className="rounded-xl bg-violet-50 p-2 text-[11px] text-violet-700">
-            Scoring: <code>{JSON.stringify(q.scoringReference ?? {})}</code> • Metadata: <code>{JSON.stringify(q.metadata ?? {})}</code>
-          </div>
           <div className="text-[11px] text-slate-400">Preview peserta — gambar dari <code>{imgUrl || "-"}</code> (public/uploads/ist/...)</div>
         </div>
       </div>
@@ -311,14 +308,33 @@ function EditDialog({ q, sections, assessmentId, versionId, onClose, onSaved }: 
             </div>
           )}
           <div>
-            <label className="text-xs">Upload Gambar (dari direktori sendiri)</label>
-            <Input type="file" accept="image/*" onChange={(e) => { void handleFile(e); }} disabled={uploading} />
-            {form.stimulusUrl && <div className="mt-1 overflow-hidden rounded-xl border"><img src={form.stimulusUrl} alt="preview" className="max-h-40 w-full object-contain" /></div>}
+            <label className="text-xs">Upload Gambar Soal (Stimulus)</label>
+            {isWU ? (
+              <div className="rounded-xl border-2 border-green-200 bg-green-50 p-3">
+                <div className="text-xs font-bold text-green-700">WU/FA — Soal Gambar Kubus/Figur (Stimulus)</div>
+                <div className="mt-2 flex gap-2">
+                  <Input type="file" accept="image/*" onChange={(e) => { void handleFile(e); }} disabled={uploading} className="flex-1" />
+                  {uploading && <span className="text-xs text-green-600">Uploading...</span>}
+                </div>
+                {form.stimulusUrl ? (
+                  <div className="mt-2 overflow-hidden rounded-xl border bg-white"><img src={form.stimulusUrl} alt="stimulus preview" className="max-h-48 w-full object-contain" /><div className="p-1 text-center text-[11px] text-slate-500">{form.stimulusUrl}</div></div>
+                ) : (
+                  <div className="mt-2 rounded-xl border border-dashed bg-white p-4 text-center text-xs text-slate-400">Belum ada gambar soal — pilih file kubus net di atas</div>
+                )}
+                <Input value={form.stimulusUrl} onChange={(e)=>setForm({...form,stimulusUrl:e.target.value})} placeholder="/uploads/ist/wu-soal-137.png" className="mt-2 text-xs" />
+                <div className="mt-1 text-[11px] text-green-600">Pilih file → auto upload → URL terisi. Untuk 20 soal sekaligus pakai bulk di bawah tabel.</div>
+              </div>
+            ) : (
+              <>
+                <Input type="file" accept="image/*" onChange={(e) => { void handleFile(e); }} disabled={uploading} />
+                {form.stimulusUrl && <div className="mt-1 overflow-hidden rounded-xl border"><img src={form.stimulusUrl} alt="preview" className="max-h-40 w-full object-contain" /></div>}
+              </>
+            )}
             <div className="text-[11px] text-slate-500">Pilih file → auto upload ke <code>public/uploads/ist/</code> → URL terisi otomatis. Max 5MB, image/*.</div>
           </div>
           {isGE && <label className="text-xs">Rubrik GE<textarea value={form.rubric} onChange={(e)=>setForm({...form,rubric:e.target.value})} rows={2} className="w-full rounded-xl border px-3 py-2 text-sm" placeholder="2=tepat,1=parsial,0=salah" /></label>}
           {msg && <div className="text-xs text-red-600">{msg}</div>}
-          {uploading && <div className="text-xs text-violet-600">Mengupload...</div>}
+          {uploading && <div className="text-xs text-green-600">Mengupload...</div>}
           <div className="flex gap-2"><Button type="submit" disabled={loading}>{loading?"Menyimpan...":"Simpan"}</Button><Button type="button" variant="outline" onClick={() => void onClose()}>Batal</Button></div>
         </form>
       </div>
@@ -326,7 +342,8 @@ function EditDialog({ q, sections, assessmentId, versionId, onClose, onSaved }: 
   );
 }
 
-function SectionInstructionsEditor({ assessmentId, versionId, sections, isDraft }: { assessmentId: string; versionId: string; sections: { id: string; name: string; sequence: number; instructions?: string | null; examples?: unknown; description?: string | null; timeLimitSeconds?: number | null }[]; isDraft: boolean }) {
+function SectionInstructionsEditor({ assessmentId, versionId, sections, isDraft, isIST }: { assessmentId: string; versionId: string; sections: { id: string; name: string; sequence: number; instructions?: string | null; examples?: unknown; description?: string | null; timeLimitSeconds?: number | null }[]; isDraft: boolean; isIST?: boolean }) {
+  void isIST; // IST flag untuk future, ME varian tetap dikelola
   const [editing, setEditing] = useState<string | null>(null);
   const [forms, setForms] = useState<Record<string, { instructions: string; examples: string; timeLimitSeconds: string }>>({});
   const [saving, setSaving] = useState<string | null>(null);
@@ -348,7 +365,20 @@ function SectionInstructionsEditor({ assessmentId, versionId, sections, isDraft 
     setSaving(sectionId);
     setMsg((m) => ({ ...m, [sectionId]: "" }));
     let parsedExamples: unknown = undefined;
-    if (f.examples.trim()) {
+    const sec = sections.find((s) => s.id === sectionId);
+    const isME = sec?.name.includes("ME") ?? false;
+    if (isME && f.examples.trim()) {
+      // ME: preserve variants — jika form ada JSON, pakai itu; jika kosong preserve existing
+      try {
+        parsedExamples = JSON.parse(f.examples);
+      } catch {
+        setMsg((m) => ({ ...m, [sectionId]: "Examples harus JSON valid" }));
+        setSaving(null);
+        return;
+      }
+    } else if (isME && !f.examples.trim()) {
+      parsedExamples = sec?.examples ?? undefined;
+    } else if (f.examples.trim()) {
       try {
         parsedExamples = JSON.parse(f.examples);
       } catch {
@@ -381,10 +411,10 @@ function SectionInstructionsEditor({ assessmentId, versionId, sections, isDraft 
     }
   }
   return (
-    <Card className="border-violet-200">
+    <Card className="border-green-200">
       <CardHeader><CardTitle className="text-base">Petunjuk per Seksi — Instructions & Examples (auto-sync ke Published)</CardTitle></CardHeader>
       <CardContent className="space-y-3">
-        <div className="rounded-xl bg-violet-50 p-3 text-xs leading-relaxed text-violet-700">Isi <b>instructions</b> (petunjuk pengerjaan seksi) & <b>examples</b> (JSON contoh soal) per seksi. Disimpan di <code>AssessmentSection.instructions/examples</code> dan auto-sync ke Published agar peserta langsung lihat — tampil di session sebagai modal & inline petunjuk, dengan per-section timer.</div>
+        <div className="rounded-xl bg-green-50 p-3 text-xs leading-relaxed text-green-700">Isi <b>instructions</b> (petunjuk pengerjaan seksi) & <b>examples</b> (JSON contoh soal) per seksi. Disimpan di <code>AssessmentSection.instructions/examples</code> dan auto-sync ke Published agar peserta langsung lihat — tampil di session sebagai modal & inline petunjuk (contoh ditampilkan mudah: prompt/cara/jawaban), dengan per-section timer. ME 3 varian gambar di atas.</div>
         {sections.map((s) => (
           <div key={s.id} className="rounded-xl border p-3">
             <div className="flex items-center justify-between">
@@ -392,12 +422,112 @@ function SectionInstructionsEditor({ assessmentId, versionId, sections, isDraft 
               <Button size="sm" variant={editing === s.id ? "default" : "outline"} onClick={() => setEditing(editing === s.id ? null : s.id)} disabled={!isDraft}>{editing === s.id ? "Tutup" : "Edit Petunjuk"}</Button>
             </div>
             {s.instructions && editing !== s.id && <div className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-xs leading-relaxed">{s.instructions}</div>}
-            {(s.examples as unknown) != null && editing !== s.id && <div className="mt-1 rounded-lg bg-white p-2 text-[11px]"><pre className="whitespace-pre-wrap">{typeof s.examples === "string" ? (s.examples as string) : JSON.stringify(s.examples as unknown as object, null, 2)}</pre></div>}
+            {(s.examples as unknown) != null && editing !== s.id && (
+              <div className="mt-1 rounded-lg bg-white p-2 text-[11px]">
+                {(() => {
+                  const ex = s.examples as Record<string, unknown>;
+                  const isME = s.name.includes("ME");
+                  if (isME) {
+                    const variants = (ex as Record<string, unknown>)?.variants as Array<{id:string, label:string, petunjukImageUrl:string}> | undefined;
+                    const singleImg = (ex as Record<string, string>)?.petunjukImageUrl;
+                    if (variants && variants.length>0) {
+                      return <div className="space-y-2"><div className="text-[11px] font-medium text-green-700">3 Varian ME (random per peserta):</div><div className="grid grid-cols-3 gap-2">{variants.map(v=> <div key={v.id} className="text-center"><div className="text-[10px] font-semibold">{v.id}</div><img src={v.petunjukImageUrl} alt={v.id} className="max-h-24 w-full rounded border object-contain" /></div>)}</div><pre className="whitespace-pre-wrap text-[10px] text-slate-500">{JSON.stringify(s.examples as unknown as object, null, 2)}</pre></div>;
+                    }
+                    if (singleImg) return <div className="space-y-2"><div className="text-[11px] font-medium text-green-700">Gambar Petunjuk ME:</div><img src={singleImg} alt="Petunjuk ME" className="max-h-48 rounded-lg border object-contain" /><pre className="whitespace-pre-wrap text-[10px] text-slate-500">{JSON.stringify(s.examples as unknown as object, null, 2)}</pre></div>;
+                  }
+                  return <pre className="whitespace-pre-wrap">{typeof s.examples === "string" ? (s.examples as string) : JSON.stringify(s.examples as unknown as object, null, 2)}</pre>;
+                })()}
+              </div>
+            )}
             {editing === s.id && (
               <div className="mt-3 space-y-2">
                 <label className="text-xs font-medium">Timer seksi (detik)<Input value={forms[s.id]?.timeLimitSeconds ?? ""} onChange={(e) => setForms((f) => ({ ...f, [s.id]: { ...f[s.id], timeLimitSeconds: e.target.value } }))} type="number" placeholder="360" /></label>
                 <label className="text-xs font-medium">Instructions (petunjuk seksi)<textarea value={forms[s.id]?.instructions ?? ""} onChange={(e) => setForms((f) => ({ ...f, [s.id]: { ...f[s.id], instructions: e.target.value } }))} rows={4} className="w-full rounded-xl border px-3 py-2 text-sm" placeholder="Tulis petunjuk lengkap seksi ini — akan tampil sebelum seksi dimulai" /></label>
-                <label className="text-xs font-medium">Examples (JSON)<textarea value={forms[s.id]?.examples ?? ""} onChange={(e) => setForms((f) => ({ ...f, [s.id]: { ...f[s.id], examples: e.target.value } }))} rows={4} className="w-full rounded-xl border px-3 py-2 font-mono text-xs" placeholder='{"contoh": ["...", "..."]}' /></label>
+                {s.name.includes("ME") && (
+                  <div className="rounded-xl border-2 border-green-200 bg-green-50 p-3">
+                    <div className="text-xs font-bold text-green-700">ME — 3 Varian Gambar Petunjuk (A/B/C) — Random per peserta</div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-600">Upload <b>3 gambar</b> (satu per paket A/B/C). Saat peserta mulai sesi IST, server pilih <b>1 dari 3 secara acak & aman</b> (`crypto.randomInt`) dan simpan di `session.metadata.meVariant`. Gambar hanya tampil sekali di modal ME, setelah &quot;Saya Mengerti — Mulai & Kunci&quot; tidak dapat dilihat lagi. Soal ME 20 per varian (total 60 di DB, peserta hanya dapat 20). Validasi: tiap varian wajib 20 soal dengan kunci.</p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                      {(["ME-A","ME-B","ME-C"] as const).map((variantId) => {
+                        const label = variantId === "ME-A" ? "Paket A" : variantId === "ME-B" ? "Paket B" : "Paket C";
+                        let imgUrl: string | null = null;
+                        try {
+                          const raw = forms[s.id]?.examples ? JSON.parse(forms[s.id].examples) as Record<string, unknown> : (s.examples as Record<string, unknown> | null) ?? {};
+                          const variants = (raw as Record<string, unknown>)?.variants as Array<{id:string, petunjukImageUrl:string}> | undefined;
+                          if (variants) {
+                            imgUrl = variants.find(v=>v.id===variantId)?.petunjukImageUrl ?? null;
+                          }
+                          if (!imgUrl) {
+                            const fallback = (raw as Record<string, string>)?.petunjukImageUrl;
+                            if (fallback && variantId==="ME-A") imgUrl = fallback;
+                          }
+                          if (!imgUrl && variantId==="ME-A") imgUrl = "/images/ist-me-petunjuk.svg";
+                        } catch {}
+                        return (
+                          <div key={variantId} className="rounded-xl border bg-white p-2">
+                            <div className="text-center text-xs font-semibold text-green-700">{label} <span className="font-mono text-[10px] text-slate-400">({variantId})</span></div>
+                            {imgUrl ? <img src={imgUrl} alt={`ME ${variantId}`} className="mt-1 max-h-32 w-full rounded-lg border object-contain bg-slate-50" /> : <div className="mt-1 flex h-32 items-center justify-center rounded-lg border border-dashed bg-slate-50 text-[11px] text-slate-400">Belum ada gambar</div>}
+                            <label className="mt-2 flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2 py-2 text-[11px] hover:bg-green-100">
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                className="hidden"
+                                onChange={(e) => {
+                                  void (async () => {
+                                    const f = e.target.files?.[0];
+                                    if (!f) return;
+                                    setSaving(s.id);
+                                    try {
+                                      const url = await uploadImage(f);
+                                      let cur: Record<string, unknown> = {};
+                                      let raw: unknown = null;
+                                      try { raw = forms[s.id]?.examples ? JSON.parse(forms[s.id].examples) : (s.examples ?? {}); } catch { raw = {}; }
+                                      if (Array.isArray(raw)) {
+                                        cur = { examples: raw, variants: [{id:"ME-A", label:"Paket A", petunjukImageUrl: variantId==="ME-A"?url:"/images/ist-me-petunjuk.svg"}, {id:"ME-B", label:"Paket B", petunjukImageUrl: variantId==="ME-B"?url:"/images/ist-me-petunjuk.svg"}, {id:"ME-C", label:"Paket C", petunjukImageUrl: variantId==="ME-C"?url:"/images/ist-me-petunjuk.svg"}], memorizationSeconds:180, questionSeconds:360 };
+                                        const v = (cur.variants as Array<Record<string,string>>).find(x=>x.id===variantId);
+                                        if(v) v.petunjukImageUrl = url;
+                                      } else {
+                                        cur = (raw as Record<string, unknown>) ?? {};
+                                        const variants = (cur.variants as Array<{id:string, petunjukImageUrl:string, label:string}> | undefined) ?? [
+                                          {id:"ME-A", label:"Paket A", petunjukImageUrl:"/images/ist-me-petunjuk.svg"},
+                                          {id:"ME-B", label:"Paket B", petunjukImageUrl:"/images/ist-me-petunjuk.svg"},
+                                          {id:"ME-C", label:"Paket C", petunjukImageUrl:"/images/ist-me-petunjuk.svg"},
+                                        ];
+                                        const existing = variants.find(v=>v.id===variantId);
+                                        if(existing) existing.petunjukImageUrl = url;
+                                        else variants.push({id:variantId, label, petunjukImageUrl:url});
+                                        cur.variants = variants;
+                                        if (!cur.memorizationSeconds) cur.memorizationSeconds = 180;
+                                        if (!cur.questionSeconds) cur.questionSeconds = 360;
+                                        // legacy single field sync untuk fallback
+                                        if (variantId==="ME-A") cur.petunjukImageUrl = url;
+                                      }
+                                      setForms((prev) => ({ ...prev, [s.id]: { ...prev[s.id], examples: JSON.stringify(cur, null, 2) } }));
+                                      setMsg((m) => ({ ...m, [s.id]: `${label} upload OK → ${url} — klik Simpan` }));
+                                    } catch (err) {
+                                      setMsg((m) => ({ ...m, [s.id]: err instanceof Error ? err.message : String(err) }));
+                                    } finally { setSaving(null); }
+                                  })();
+                                }}
+                              />
+                              <span className="rounded-full bg-green-600 px-3 py-1 text-white">Upload {label}</span>
+                              <span className="text-[10px] text-slate-500">PNG/JPG/WEBP 5MB</span>
+                            </label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {(() => {
+                      try {
+                        const raw = forms[s.id]?.examples ? JSON.parse(forms[s.id].examples) : s.examples;
+                        const vars = (raw as Record<string, unknown>)?.variants as Array<unknown> | undefined;
+                        if (!vars || vars.length !==3) return <div className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-center text-[11px] text-amber-700">⚠ Belum lengkap 3 varian — peserta akan fallback ke 1 varian</div>;
+                      } catch {}
+                      return <div className="mt-2 rounded-lg bg-emerald-50 px-2 py-1 text-center text-[11px] text-emerald-700">✓ 3 varian lengkap — random aman per sesi</div>;
+                    })()}
+                  </div>
+                )}
+                <label className="text-xs font-medium">Examples (JSON) {isIST && <span className="font-normal text-slate-400">— IST opsional, untuk contoh soal (tampil mudah di peserta)</span>}<textarea value={forms[s.id]?.examples ?? ""} onChange={(e) => setForms((f) => ({ ...f, [s.id]: { ...f[s.id], examples: e.target.value } }))} rows={4} className="w-full rounded-xl border px-3 py-2 font-mono text-xs" placeholder='[{"prompt":"Contoh WA","cara":"Cari sinonim","answer":"gesit"}]' /></label>
                 {msg[s.id] && <div className="text-xs text-slate-600">{msg[s.id]}</div>}
                 <div className="flex gap-2"><Button size="sm" onClick={() => { void save(s.id); }} disabled={saving === s.id}>{saving === s.id ? "Menyimpan..." : "Simpan"}</Button><Button size="sm" variant="outline" onClick={() => setEditing(null)}>Batal</Button></div>
               </div>
@@ -669,7 +799,7 @@ export function QuestionManager({
         <CardHeader><CardTitle className="text-base">Sections / Subtests {isIST && <span className="text-xs font-normal text-slate-500">— IST 71′ (ME: 180+360s)</span>}</CardTitle></CardHeader>
         <CardContent>
           <div className="mb-4 space-y-2">
-            {sections.map((section) => <div key={section.id} className="flex items-center justify-between rounded-xl border border-violet-100 bg-violet-50/50 px-3 py-2 text-sm"><span>{section.sequence}. {section.name} <span className="text-xs text-slate-400">{section.timeLimitSeconds ? `${Math.round(section.timeLimitSeconds/60)}′ (${section.timeLimitSeconds}s)` : "timer belum set"}</span></span><Badge variant="secondary">{questions.filter((q) => q.section.name === section.name).length} soal</Badge></div>)}
+            {sections.map((section) => <div key={section.id} className="flex items-center justify-between rounded-xl border border-green-100 bg-green-50/50 px-3 py-2 text-sm"><span>{section.sequence}. {section.name} <span className="text-xs text-slate-400">{section.timeLimitSeconds ? `${Math.round(section.timeLimitSeconds/60)}′ (${section.timeLimitSeconds}s)` : "timer belum set"}</span></span><Badge variant="secondary">{questions.filter((q) => q.section.name === section.name).length} soal</Badge></div>)}
             {sections.length === 0 && <p className="text-sm text-slate-500">Belum ada section. Buat section sebelum menambahkan soal.</p>}
           </div>
           <form onSubmit={(e) => { void handleSection(e); }} className="grid gap-3 sm:grid-cols-[1fr_120px_160px_auto] sm:items-end">
@@ -681,7 +811,7 @@ export function QuestionManager({
         </CardContent>
       </Card>
 
-      <SectionInstructionsEditor assessmentId={assessmentId} versionId={versionId} sections={sections as unknown as { id: string; name: string; sequence: number; instructions?: string | null; examples?: unknown; description?: string | null; timeLimitSeconds?: number | null }[]} isDraft={isDraft} />
+      <SectionInstructionsEditor assessmentId={assessmentId} versionId={versionId} sections={sections as unknown as { id: string; name: string; sequence: number; instructions?: string | null; examples?: unknown; description?: string | null; timeLimitSeconds?: number | null }[]} isDraft={isDraft} isIST={isIST} />
 
       <Card>
         <CardHeader><CardTitle>Soal — {questions.length} soal di versi DRAFT ({versionStatus})</CardTitle></CardHeader>
@@ -712,12 +842,12 @@ export function QuestionManager({
       </Card>
       {isIST && questions.some((q)=>q.section.name.includes("WU")) && (
         <>
-          <Card className="border-violet-200 bg-violet-50/30">
+          <Card className="border-green-200 bg-green-50/30">
             <CardHeader><CardTitle className="text-sm">WU — Upload Soal Gambar Sekaligus (20 gambar)</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               <div className="text-xs text-slate-600">Pilih <b>20 gambar soal</b> (kubus net) sekaligus — urut WU-1..20 berdasarkan <code>nama file</code> sort alphabet. Akan di-upload ke <code>public/uploads/ist/</code> dan auto-set <code>stimulus</code> tiap soal.</div>
               <Input type="file" accept="image/*" multiple onChange={(e) => { void handleBulkWUSoalImages(e); }} disabled={bulkWUSoalUploading || !isDraft} />
-              {bulkWUSoalUploading && <div className="text-xs text-violet-600">{bulkWUSoalMsg}</div>}
+              {bulkWUSoalUploading && <div className="text-xs text-green-600">{bulkWUSoalMsg}</div>}
               {!bulkWUSoalUploading && bulkWUSoalMsg && <div className="text-xs text-slate-600">{bulkWUSoalMsg}</div>}
             </CardContent>
           </Card>
@@ -730,7 +860,7 @@ export function QuestionManager({
                 Urutan berdasarkan <code>nama file</code> sort alphabet — namai <code>a.png b.png c.png d.png e.png</code> atau <code>wu-1-a.png ...</code>.
               </div>
               <Input type="file" accept="image/*" multiple onChange={(e) => { void handleBulkWUImages(e); }} disabled={bulkWUUploading || !isDraft} />
-              {bulkWUUploading && <div className="text-xs text-violet-600">{bulkWUMsg}</div>}
+              {bulkWUUploading && <div className="text-xs text-green-600">{bulkWUMsg}</div>}
               {!bulkWUUploading && bulkWUMsg && <div className="text-xs text-slate-600">{bulkWUMsg}</div>}
               <div className="text-[11px] text-slate-500">Juga bisa edit per soal via Edit (upload per opsi A-E). Stimulus soal juga bisa bulk di card atas.</div>
             </CardContent>
@@ -820,7 +950,7 @@ export function QuestionManager({
                   <label className="text-xs font-medium">Stimulus URL (opsional, untuk IMAGE)</label>
                   <Input value={form.stimulusUrl} onChange={(e) => setForm({ ...form, stimulusUrl: e.target.value })} placeholder="/uploads/ist/wu-137.svg" />
                   <Input type="file" accept="image/*" onChange={(e) => { void handleSingleUpload(e); }} disabled={uploadingSingle} className="mt-1" />
-                  {uploadingSingle && <div className="text-[11px] text-violet-600">Mengupload...</div>}
+                  {uploadingSingle && <div className="text-[11px] text-green-600">Mengupload...</div>}
                   {form.stimulusUrl && <img src={form.stimulusUrl} alt="preview" className="mt-1 max-h-32 rounded-xl border object-contain" />}
                 </div>
               </div>
@@ -884,7 +1014,7 @@ export function QuestionManager({
         <Card>
           <CardHeader><CardTitle className="text-base">Bulk CSV Import</CardTitle></CardHeader>
           <CardContent>
-            <div className="mb-3 rounded-xl bg-violet-50 p-3 text-xs text-violet-700">
+            <div className="mb-3 rounded-xl bg-green-50 p-3 text-xs text-green-700">
               Template header: <code>prompt,responseType,sequence,optionA,optionB,optionC,optionD,isCorrect,scoreValue,stimulusUrl</code><br />
               isCorrect = A/B/C/D (atau TRUE/FALSE untuk TRUE_FALSE). stimulusUrl opsional untuk IMAGE (= /uploads/ist/...).
             </div>

@@ -5,10 +5,8 @@ import { jwtVerify } from "jose";
 if (!process.env.AUTH_SECRET) {
   throw new Error("AUTH_SECRET environment variable is required");
 }
-if (process.env.NODE_ENV === "production" && !process.env.UPSTASH_REDIS_REST_URL) {
-  // Rate limit akan in-memory per-instance → tidak akurat di multi-instance (Vercel/Fly/Railway)
-  // Untuk production scaling, wajib set UPSTASH_REDIS_REST_URL + TOKEN.
-  console.warn("[rate-limit] UPSTASH_REDIS_REST_URL kosong — fallback in-memory, tidak akurat di multi-instance");
+if (process.env.NODE_ENV === "production" && (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN)) {
+  console.warn("[rate-limit] UPSTASH_REDIS_REST_URL/TOKEN kosong — fallback in-memory, tidak akurat di multi-instance. Set env untuk produksi.");
 }
 const secret = new TextEncoder().encode(process.env.AUTH_SECRET);
 

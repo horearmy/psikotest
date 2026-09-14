@@ -21,17 +21,38 @@ type AnswerInput = { sequence: number; response: unknown };
 type NormInput = { population?: string | null; rawScore: number; percentile: number | null };
 export type EPPSScoringKey = Record<number, { A: string | null; B: string | null }>;
 
+export type EPPSRedLine = {
+  redLineNumbers: readonly number[];
+  consistencyPairs: readonly (readonly [number, number])[];
+  threshold: number;
+  totalS: number;
+  maxS: number;
+  meanS: number;
+};
+
 export type ComputeEPPSInput = {
   answers: AnswerInput[];
   normTables?: NormInput[];
   scoringKey?: EPPSScoringKey;
+  redLine?: EPPSRedLine;
 };
 
 export function computeEPPS(input: ComputeEPPSInput): EPPSResult {
+  const usingFallback = !input.scoringKey;
   const key = (input.scoringKey ?? SCORING_KEY_V1) as EPPSScoringKey;
+  const red = input.redLine ?? {
+    redLineNumbers: EPPS_CONFIG.redLineNumbers,
+    consistencyPairs: CONSISTENCY_PAIRS,
+    threshold: EPPS_CONFIG.threshold,
+    totalS: EPPS_CONFIG.totalS,
+    maxS: EPPS_CONFIG.maxS,
+    meanS: EPPS_CONFIG.meanS,
+  };
+  const redLineNumbers = red.redLineNumbers as readonly number[];
+  const consistencyPairs = red.consistencyPairs as readonly (readonly [number, number])[];
   const raw: Record<string, number> = {};
   for (const s of EPPS_CONFIG.scales) raw[s.code] = 0;
-  let needsReview = false;
+  let needsReview = usingFallback;
 
   if (input.answers.length !== 225) needsReview = true;
 
@@ -50,8 +71,8 @@ export function computeEPPS(input: ComputeEPPSInput): EPPSResult {
       continue;
     }
     answerMap.set(seq, val as "A" | "B");
-    if ((EPPS_CONFIG.redLineNumbers as readonly number[]).includes(seq)) continue;
-    const entry = key[seq] ?? SCORING_KEY_V1[seq];
+    if (redLineNumbers.includes(seq)) continue;
+    const entry = key[seq];
     const scale = entry?.[val as "A" | "B"];
     if (!scale) {
       needsReview = true;
@@ -71,12 +92,12 @@ export function computeEPPS(input: ComputeEPPSInput): EPPSResult {
   }
 
   const total = Object.values(raw).reduce((a, b) => a + b, 0);
-  if (total !== EPPS_CONFIG.totalS && answerMap.size === 225) needsReview = true;
+  if (total !== red.totalS && answerMap.size === 225) needsReview = true;
   if (answerMap.size < 225) needsReview = true;
 
   const consistencyDetails: EPPSResult["consistencyDetails"] = [];
   let consistentCount = 0;
-  for (const [a, b] of CONSISTENCY_PAIRS) {
+  for (const [a, b] of consistencyPairs) {
     const av = answerMap.get(a);
     const bv = answerMap.get(b);
     if (!av || !bv) {
@@ -88,13 +109,13 @@ export function computeEPPS(input: ComputeEPPSInput): EPPSResult {
     if (consistent) consistentCount++;
   }
 
-  const validity: EPPSResult["validity"] = consistentCount < EPPS_CONFIG.threshold ? "MERAGUKAN" : "DAPAT_DIINTERPRETASI";
+  const validity: EPPSResult["validity"] = consistentCount < red.threshold ? "MERAGUKAN" : "DAPAT_DIINTERPRETASI";
 
   const profile: Record<string, "+" | "-" | "0"> = {};
   for (const code of Object.keys(raw)) {
     const s = raw[code] ?? 0;
-    if (s > EPPS_CONFIG.meanS) profile[code] = "+";
-    else if (s < EPPS_CONFIG.meanS) profile[code] = "-";
+    if (s > red.meanS) profile[code] = "+";
+    else if (s < red.meanS) profile[code] = "-";
     else profile[code] = "0";
   }
 
@@ -127,13 +148,16 @@ export async function scoreEPPS(sessionId: string, scoringKeyOverride?: EPPSScor
     },
   });
   if (!session) throw new Error("Session not found");
-  const key = (scoringKeyOverride as EPPSScoringKey | undefined)
-    ?? ((session.assessmentVersion as unknown as { scoringKey?: EPPSScoringKey })?.scoringKey as EPPSScoringKey | undefined)
-    ?? SCORING_KEY_V1;
+  const version = session.assessmentVersion as unknown as {
+    scoringKey?: EPPSScoringKey;
+    redLine?: EPPSRedLine | null;
+  };
+  const key = (scoringKeyOverride as EPPSScoringKey | undefined) ?? version.scoringKey ?? SCORING_KEY_V1;
   return computeEPPS({
     answers: session.answers.map((a) => ({ sequence: (a.question as unknown as { sequence: number }).sequence, response: a.response })),
     normTables: session.assessmentVersion.normTables as unknown as NormInput[],
     scoringKey: key,
+    redLine: version.redLine ?? undefined,
   });
 }
 

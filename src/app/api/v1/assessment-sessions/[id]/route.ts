@@ -13,9 +13,20 @@ export const GET = requireAuth()(async (req, session, params) => {
     },
   });
   if (!sess || sess.userId !== session.id) return NextResponse.json({ error: "Session tidak ditemukan" }, { status: 404 });
+  // Filter ME variant (3 alternatif) — hanya kembalikan 20 soal sesuai session.metadata.meVariant
+  const meVariant = (sess.metadata as unknown as Record<string, unknown> | null)?.meVariant as string | undefined;
+  const meSectionIds = new Set(sess.assessmentVersion.sections.filter((s) => s.name.startsWith("ME")).map((s) => s.id));
+  const filteredQuestions = meVariant
+    ? sess.assessmentVersion.questions.filter((q) => {
+        if (!meSectionIds.has(q.sectionId)) return true;
+        const v = (q as unknown as { variant?: string | null }).variant;
+        if (!v) return true; // backward compat: null = ME-A lama
+        return v === meVariant;
+      })
+    : sess.assessmentVersion.questions;
   // never expose isCorrect/scoreValue; expose metadata for EPPS A/B text and imageUrl for WU
   const secOrder = new Map(sess.assessmentVersion.sections.map((s) => [s.id, s.sequence]));
-  const sortedQs = [...sess.assessmentVersion.questions].sort((a, b) => {
+  const sortedQs = [...filteredQuestions].sort((a, b) => {
     const sa = secOrder.get(a.sectionId) ?? 0;
     const sb = secOrder.get(b.sectionId) ?? 0;
     if (sa !== sb) return sa - sb;

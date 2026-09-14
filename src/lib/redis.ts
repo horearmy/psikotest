@@ -31,7 +31,22 @@ export async function denylistHas(jti: string): Promise<boolean> {
   return true;
 }
 
-// Simple Redis rate limit fallback — sliding window via INCR + EXPIRE
+const memBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function memRateLimit(key: string, limit: number, windowSec: number): { allowed: boolean; remaining: number; retryAfterSec: number } {
+  const now = Date.now();
+  const windowMs = windowSec * 1000;
+  for (const [k, v] of memBuckets) if (v.resetAt <= now) memBuckets.delete(k);
+  const b = memBuckets.get(key);
+  if (!b || b.resetAt <= now) {
+    memBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, remaining: limit - 1, retryAfterSec: 0 };
+  }
+  b.count++;
+  const retryAfterSec = Math.max(1, Math.ceil((b.resetAt - now) / 1000));
+  return { allowed: b.count <= limit, remaining: Math.max(0, limit - b.count), retryAfterSec };
+}
+
 export async function redisRateLimit(key: string, limit: number, windowSec: number): Promise<{ allowed: boolean; remaining: number; retryAfterSec: number }> {
   if (redis) {
     const now = Date.now();
@@ -41,5 +56,5 @@ export async function redisRateLimit(key: string, limit: number, windowSec: numb
     const ttl = await redis.ttl(windowKey);
     return { allowed: count <= limit, remaining: Math.max(0, limit - count), retryAfterSec: ttl > 0 ? ttl : windowSec };
   }
-  return { allowed: true, remaining: limit, retryAfterSec: 0 };
+  return memRateLimit(key, limit, windowSec);
 }

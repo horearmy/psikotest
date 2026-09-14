@@ -42,11 +42,12 @@ export const EPPS_CONFIG = {
   durationMin: 40,
   durationMax: 60,
   timeLimitSeconds: 50 * 60,
-  totalS: 210,
+  totalS: 216,
   maxS: 28,
   threshold: 10,
   redLineNumbers: [7, 13, 19, 107, 113, 119, 207, 213, 219] as const,
   blueLineNumbers: [32, 38, 44, 57, 63, 69, 157, 163, 169] as const,
+  // blueLineNumbers currently unused — reserved for future consistency check
   meanS: 14,
   percentileCategories: [
     { min: 95, max: 100, label: "Sangat tinggi" },

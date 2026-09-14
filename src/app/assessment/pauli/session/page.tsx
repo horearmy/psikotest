@@ -212,7 +212,7 @@ export default function PauliSessionPage() {
   const progressPct = Math.round((elapsed / totalDuration) * 100);
 
   return (
-    <div className="flex h-screen max-h-screen flex-col overflow-hidden bg-[#f8f7ff]">
+    <div className="flex h-screen max-h-screen flex-col overflow-hidden bg-[#f3f9f6]">
       <div className="flex h-12 shrink-0 items-center justify-between border-b bg-white px-3 sm:px-4">
         <div className="text-sm font-bold">
           TES PAULI <span className="hidden sm:inline text-xs font-normal text-slate-500">Continuous • {progressPct}%</span>
@@ -231,12 +231,12 @@ export default function PauliSessionPage() {
         </div>
       </div>
       <div className="h-1 w-full bg-slate-100">
-        <div className="h-1 bg-gradient-to-r from-violet-600 to-indigo-600 transition-all" style={{ width: `${progressPct}%` }} />
+        <div className="h-1 bg-gradient-to-r from-emerald-600 to-teal-700 transition-all" style={{ width: `${progressPct}%` }} />
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center overflow-hidden p-2 sm:p-4 lg:p-6">
         <div className="flex w-full max-w-md sm:max-w-lg lg:max-w-xl xl:max-w-2xl flex-col rounded-[20px] sm:rounded-[28px] border bg-white p-4 sm:p-6 lg:p-8 shadow-xl">
-          <div className="text-center text-[11px] font-semibold tracking-widest text-violet-600">INTERVAL {intervalNumber} / {totalIntervals} — {(intervalNumber - 1) * 3}′–{intervalNumber * 3}′ {isDemo && <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-700">Demo 15′</span>}</div>
+          <div className="text-center text-[11px] font-semibold tracking-widest text-green-600">INTERVAL {intervalNumber} / {totalIntervals} — {(intervalNumber - 1) * 3}′–{intervalNumber * 3}′ {isDemo && <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-700">Demo 15′</span>}</div>
           <div className="mt-2 sm:mt-3 flex items-center justify-center gap-4 sm:gap-6 text-center">
             <div>
               <div className="text-[48px] sm:text-[64px] lg:text-[72px] font-bold leading-none tabular-nums">{a}</div>
@@ -248,8 +248,8 @@ export default function PauliSessionPage() {
               <div className="text-[10px] tracking-widest text-slate-400">BAWAH</div>
             </div>
             <div className="text-2xl text-slate-300">=</div>
-            <div className="flex h-16 w-16 sm:h-20 sm:w-20 lg:h-24 lg:w-24 items-center justify-center rounded-2xl border-2 border-violet-300 bg-violet-50 text-2xl sm:text-3xl lg:text-4xl font-bold shadow-inner">
-              {answer || <span className="text-violet-300">?</span>}
+            <div className="flex h-16 w-16 sm:h-20 sm:w-20 lg:h-24 lg:w-24 items-center justify-center rounded-2xl border-2 border-green-300 bg-green-50 text-2xl sm:text-3xl lg:text-4xl font-bold shadow-inner">
+              {answer || <span className="text-green-300">?</span>}
             </div>
           </div>
           <div className="mt-4 sm:mt-6 grid grid-cols-3 gap-2 sm:gap-3">
@@ -257,7 +257,7 @@ export default function PauliSessionPage() {
               <button
                 key={n}
                 onClick={() => handleSubmit(String(n))}
-                className="flex h-12 sm:h-14 lg:h-16 items-center justify-center rounded-xl sm:rounded-2xl border bg-white text-lg sm:text-xl lg:text-2xl font-bold shadow-sm hover:bg-violet-50 active:bg-violet-100"
+                className="flex h-12 sm:h-14 lg:h-16 items-center justify-center rounded-xl sm:rounded-2xl border bg-white text-lg sm:text-xl lg:text-2xl font-bold shadow-sm hover:bg-green-50 active:bg-green-100"
               >
                 {n}
               </button>
@@ -265,21 +265,21 @@ export default function PauliSessionPage() {
             <button onClick={() => handleSubmit("⌫")} className="flex h-12 sm:h-14 lg:h-16 items-center justify-center rounded-xl sm:rounded-2xl border bg-amber-100 text-lg sm:text-xl lg:text-2xl hover:bg-amber-200">
               ⌫
             </button>
-            <button onClick={() => handleSubmit("0")} className="flex h-12 sm:h-14 lg:h-16 items-center justify-center rounded-xl sm:rounded-2xl border bg-white text-lg sm:text-xl lg:text-2xl font-bold shadow-sm hover:bg-violet-50 active:bg-violet-100">
+            <button onClick={() => handleSubmit("0")} className="flex h-12 sm:h-14 lg:h-16 items-center justify-center rounded-xl sm:rounded-2xl border bg-white text-lg sm:text-xl lg:text-2xl font-bold shadow-sm hover:bg-green-50 active:bg-green-100">
               0
             </button>
             <div className="flex h-12 sm:h-14 lg:h-16 items-center justify-center rounded-xl sm:rounded-2xl bg-slate-50 text-[10px] sm:text-xs font-medium text-slate-500">Auto 120ms</div>
           </div>
           <div className="mt-3 flex justify-center gap-2 text-xs text-slate-500">
             <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px]">Attempt: {stats.attempt} • Koreksi: {stats.corrections}</span>
-            <span className="rounded-full bg-violet-50 px-3 py-1 text-[11px] text-violet-700">Interval 3′</span>
+            <span className="rounded-full bg-green-50 px-3 py-1 text-[11px] text-green-700">Interval 3′</span>
           </div>
         </div>
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           <Button variant="outline" size="sm" onClick={() => alert("Petunjuk: Jumlahkan satuan, mis 4+8=12 → 2. Backspace = koreksi.")}>
             Petunjuk
           </Button>
-          <Button size="sm" className="bg-violet-600 hover:bg-violet-700 text-white" onClick={() => void goReport()}>
+          <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white" onClick={() => void goReport()}>
             Akhiri Tes — Lihat Laporan
           </Button>
           <Button variant="outline" size="sm" onClick={() => void goDemo()}>

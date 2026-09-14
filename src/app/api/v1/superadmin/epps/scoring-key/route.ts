@@ -42,10 +42,14 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session) => {
   }
   const count = Object.keys(key).length;
   if (count !== 225) return NextResponse.json({ error: `Harus 225 entri, dapat ${count}` }, { status: 400 });
+  const { EPPS_SCALES } = await import("@/lib/assessment/epps/config");
+  const scaleSet = new Set(EPPS_SCALES as unknown as string[]);
+  if (JSON.stringify(key).length > 100 * 1024) return NextResponse.json({ error: "Payload terlalu besar (max 100KB)" }, { status: 400 });
   for (let i = 1; i <= 225; i++) {
     const e = key[String(i)];
     if (!e || !e.A || !e.B) return NextResponse.json({ error: `Item ${i} A/B wajib` }, { status: 400 });
     if (e.A === e.B) return NextResponse.json({ error: `Item ${i} A dan B tidak boleh sama` }, { status: 400 });
+    if (!scaleSet.has(e.A) || !scaleSet.has(e.B)) return NextResponse.json({ error: `Item ${i} skala tidak valid — harus salah satu dari ${[...scaleSet].join(",")}` }, { status: 400 });
   }
   // Tulis ke file scoring-key.ts
   const fileContent = `import { EPPS_SCALES } from "./config";

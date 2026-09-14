@@ -17,17 +17,17 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-slate-900 via-violet-900 to-indigo-900 p-6 text-white sm:p-8">
+      <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-green-950 via-emerald-950 to-teal-950 p-6 text-white sm:p-8">
         <div className="absolute -right-10 -top-10 h-[300px] w-[300px] rounded-full bg-white/10 blur-3xl" />
-        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="absolute -bottom-10 -left-10 h-[200px] w-[200px] rounded-full bg-green-500/20 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-violet-700 shadow-lg">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-green-700 shadow-lg">
               <Award className="h-6 w-6" />
             </span>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">Results — Hasil Asesmen</h1>
-              <p className="text-sm text-violet-200">Halaman {page} dari {totalPages} • Total {total} hasil lintas tenant</p>
+              <p className="text-sm text-green-200">Halaman {page} dari {totalPages} • Total {total} hasil lintas tenant</p>
               <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">● {total} Hasil</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">Page {page}/{totalPages} • {limit}/hal</span>
@@ -41,7 +41,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
               </Button>
             )}
             {page < totalPages && (
-              <Button asChild size="sm" className="rounded-full bg-white text-violet-700 hover:bg-violet-50">
+              <Button asChild size="sm" className="rounded-full bg-white text-green-700 hover:bg-green-50">
                 <Link href={`/superadmin/results?page=${page + 1}`}>Next →</Link>
               </Button>
             )}
@@ -50,32 +50,32 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="overflow-hidden border-0 bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-lg">
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-violet-100">
+            <CardTitle className="flex items-center gap-2 text-sm font-medium text-green-100">
               <FileText className="h-4 w-4" /> Total Hasil
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{total}</div>
-            <div className="mt-1 text-xs text-violet-200">Halaman {page} • {results.length} ditampilkan</div>
+            <div className="mt-1 text-xs text-green-200">Halaman {page} • {results.length} ditampilkan</div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-0 bg-gradient-to-br from-blue-600 to-cyan-600 text-white shadow-lg">
+        <Card className="overflow-hidden border-0 bg-gradient-to-br from-teal-600 to-cyan-600 text-white shadow-lg">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-blue-100">
+            <CardTitle className="flex items-center gap-2 text-sm font-medium text-teal-100">
               <BarChart3 className="h-4 w-4" /> Navigasi
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-sm font-medium">Page {page} / {totalPages}</div>
-            <div className="mt-1 text-xs text-blue-100">{limit} per halaman • Export via API: /api/v1/results/[id]/export</div>
+            <div className="mt-1 text-xs text-teal-100">{limit} per halaman • Export via API: /api/v1/results/[id]/export</div>
           </CardContent>
         </Card>
-        <Card className="border-violet-100 shadow-sm">
+        <Card className="border-green-100 shadow-sm">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-violet-100 text-violet-600"><TrendingUp className="h-4 w-4" /></span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-green-100 text-green-600"><TrendingUp className="h-4 w-4" /></span>
               Klasifikasi
             </CardTitle>
           </CardHeader>
@@ -86,7 +86,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
         </Card>
       </div>
 
-      <Card className="rounded-2xl border-violet-100 shadow-sm">
+      <Card className="rounded-2xl border-green-100 shadow-sm">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-900 text-white"><Award className="h-4 w-4" /></span>
@@ -116,7 +116,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
                     <td className="px-3 py-3 font-medium">{r.session.user.name}</td>
                     <td className="px-3 py-3 text-slate-600">{r.assessmentVersion.assessment.name}</td>
                     <td className="px-3 py-3 font-mono text-sm">{r.rawScore ?? "-"}</td>
-                    <td className="px-3 py-3">{r.classification ? <Badge className="rounded-full bg-violet-600 text-white">{r.classification}</Badge> : <span className="text-slate-400">-</span>}</td>
+                    <td className="px-3 py-3">{r.classification ? <Badge className="rounded-full bg-green-600 text-white">{r.classification}</Badge> : <span className="text-slate-400">-</span>}</td>
                     <td className="px-3 py-3 text-right">
                       <Button asChild size="sm" variant="outline" className="rounded-full">
                         <Link href={`/superadmin/results/${r.id}`}>Lihat →</Link>

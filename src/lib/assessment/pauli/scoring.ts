@@ -1,4 +1,4 @@
-import type { PauliInterval, ScoringProfile } from "./types";
+import type { ScoringProfile } from "./types";
 
 // Sec 6.2 — prestasi generik
 export function calcPerformance(
@@ -79,18 +79,18 @@ export function categorizeSigma(value: number | null, profile: ScoringProfile): 
 export function categorizeTi(value: number | null, profile: ScoringProfile): "Baik" | "Sedang" | "Kurang" | null {
   if (value == null) return null;
   const { baikMin, baikMax, sedangMin, sedangMax } = profile.tiThresholds;
-  if (value > baikMax) return null; // di luar spec (panduan hanya definisikan ≤58)
+  if (value > baikMax) return null;
   if (value >= baikMin) return "Baik";
-  if (value > sedangMax) return null; // gap 46<x<47 — out of spec
+  if (value > sedangMax) return null;
   if (value >= sedangMin) return "Sedang";
   return "Kurang";
 }
 export function categorizeTp(value: number | null, profile: ScoringProfile): "Baik" | "Sedang" | "Kurang" | null {
   if (value == null) return null;
   const { baikMin, baikMax, sedangMin, sedangMax } = profile.tpThresholds;
-  if (value > baikMax) return null; // di luar spec (panduan hanya definisikan ≤18)
+  if (value > baikMax) return null;
   if (value >= baikMin) return "Baik";
-  if (value > sedangMax) return null; // gap 15<x<16 — out of spec
+  if (value > sedangMax) return null;
   if (value >= sedangMin) return "Sedang";
   return "Kurang";
 }
@@ -174,11 +174,4 @@ export function calcSpeedPerInterval(performance: number, intervalMinutes = 3): 
 }
 export function calcAverageSpeed(totalPerformance: number, durationMinutes = 60): number {
   return totalPerformance / durationMinutes;
-}
-
-export function extractDeviationDistances(intervals: PauliInterval[]): Array<number | null> {
-  const sorted = [...intervals].sort((a, b) => a.intervalNumber - b.intervalNumber);
-  const withDev = sorted.filter((x) => x.deviationDistance != null).map((x) => x.deviationDistance as number);
-  if (withDev.length >= 16) return withDev.slice(0, 16);
-  return withDev;
 }
