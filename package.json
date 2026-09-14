@@ -16,6 +16,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:epps:norma": "tsx prisma/seed-epps-norma.ts",
     "db:seed:ist:key": "tsx prisma/import-ist-answer-key.ts",
+    "db:seed:ist:fa": "tsx prisma/seed-ist-fa-options.ts",
     "security:check": "node scripts/security-check.mjs",
     "security:install-hooks": "node scripts/install-hooks.mjs"
   },
