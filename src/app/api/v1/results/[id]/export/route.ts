@@ -22,6 +22,8 @@ export const GET = requireAuth()(async (req, session, params) => {
     if (isEpps) {
       const { generateEppsPdf } = await import("@/lib/epps-pdf");
       const eppsMeta = result.metadata as unknown as { epps?: { r?: Record<string, number>; c?: Record<string, number>; profile?: Record<string, string>; consistency?: number; validity?: string; consistencyDetails?: unknown } } | null;
+      const user = await prisma.user.findUnique({ where: { id: result.userId } });
+      const sessionMeta = result.session?.metadata as { sexGroup?: string | null; educationGroup?: string | null; ageBand?: string | null } | null;
       const answers = await prisma.answer.findMany({ where: { sessionId: result.sessionId }, include: { question: true }, orderBy: { question: { sequence: "asc" } } });
       const ans = answers.map((a) => ({ item_no: (a.question as unknown as { sequence: number }).sequence, selected: (a.response as unknown as string) as string | null }));
       const scales = result.dimensions.map((d) => ({
@@ -37,14 +39,27 @@ export const GET = requireAuth()(async (req, session, params) => {
       const total = eppsMeta?.epps ? (Object.values(eppsMeta.epps.r ?? {}).reduce((a: number, b: unknown) => a + (b as number ?? 0), 0) + Object.values(eppsMeta.epps.c ?? {}).reduce((a: number, b: unknown) => a + (b as number ?? 0), 0)) || result.rawScore : result.rawScore;
       const pdfBytes = await generateEppsPdf({
         reportId: result.id,
-        participant: (await prisma.user.findUnique({ where: { id: result.userId } }))?.name ?? "Peserta",
+        participant: {
+          name: user?.name ?? "Peserta",
+          gender: sessionMeta?.sexGroup ?? null,
+          education: sessionMeta?.educationGroup ?? null,
+          ageBand: sessionMeta?.ageBand ?? null,
+          birthDate: null,
+        },
         testDate: new Date(result.generatedAt).toLocaleDateString("id-ID"),
+        generatedAt: new Date(result.generatedAt).toLocaleString("id-ID"),
         duration: result.session ? `${Math.round((new Date(result.session.completedAt ?? result.generatedAt).getTime() - new Date(result.session.startedAt).getTime()) / 60000)} menit` : "-",
         answers: ans as Array<{ item_no: number; selected: string | null }>,
         scales: scales as never,
         consistency: { score: eppsMeta?.epps?.consistency ?? null, status: eppsMeta?.epps?.validity ?? "pending" },
         total: total as number | null,
-        instrument: { name: result.assessmentVersion.assessment.name, version: result.assessmentVersion.version },
+        instrument: {
+          name: result.assessmentVersion.assessment.name,
+          version: result.assessmentVersion.version,
+          scoringKeyVersion: (result.methodologySnapshot as { scoringVersion?: string | null })?.scoringVersion ?? null,
+          normVersion: (result.methodologySnapshot as { normVersion?: string | null })?.normVersion ?? null,
+        },
+        methodology: result.methodologySnapshot,
       });
       return new NextResponse(Buffer.from(pdfBytes), {
         headers: {

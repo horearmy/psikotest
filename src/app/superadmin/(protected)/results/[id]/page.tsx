@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { EPPSAnswerSheet } from "@/components/assessment/epps/EPPSAnswerSheet";
 import { EPPSReport } from "@/components/assessment/epps/EPPSReport";
 import { Card, CardContent } from "@/components/ui/card";
+import { DownloadPdfButton } from "@/components/result/download-pdf-button";
 import Link from "next/link";
 
 export default async function SuperadminResultPage({ params }: { params: Promise<{ id: string }> }) {
@@ -32,7 +33,10 @@ export default async function SuperadminResultPage({ params }: { params: Promise
         <Link href="/superadmin/results" className="text-sm text-slate-500 hover:text-slate-900">← Kembali ke Results</Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl font-bold">Hasil EPPS — {result.session.user.name} <span className="text-sm font-normal text-slate-500">({result.session.user.username} • {result.session.tenant?.slug ?? "-"})</span></h1>
-          <span className="rounded-full bg-green-600 px-3 py-1 text-xs text-white">{result.assessmentVersion.assessment.name} • {result.session.tenant?.plan ?? "-"}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-green-600 px-3 py-1 text-xs text-white">{result.assessmentVersion.assessment.name} • {result.session.tenant?.plan ?? "-"}</span>
+            <DownloadPdfButton resultId={result.id} label="Unduh PDF" />
+          </div>
         </div>
         <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-700">Tampilan superadmin — langsung lihat hasil tanpa masuk dashboard user • Tenant: {result.session.tenant?.name ?? "-"} • Status: {result.session.status} • FREE tetap tampil (tidak terkunci untuk superadmin)</div>
         <EPPSAnswerSheet answers={eppsAnswers} participant={{ name: result.session.user.name, testDate: new Date(result.generatedAt).toLocaleDateString("id-ID"), testId: result.id }} />

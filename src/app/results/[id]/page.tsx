@@ -156,7 +156,10 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
         <main className="w-full flex-1 px-4 py-6 sm:px-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-xl font-bold">Laporan EPPS — 225 Item</h1>
-            <span className="rounded-full bg-green-600 px-3 py-1 text-xs text-white">{result.assessmentVersion.assessment.name} • {validityText(consistency)}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-green-600 px-3 py-1 text-xs text-white">{result.assessmentVersion.assessment.name} • {validityText(consistency)}</span>
+              <DownloadPdfButton resultId={result.id} label="Unduh PDF" />
+            </div>
           </div>
           <EPPSAnswerSheet answers={eppsAnswers} participant={{ name: session.name, testDate: new Date(result.generatedAt).toLocaleDateString("id-ID"), testId: result.id }} />
           <div className="mt-6">
