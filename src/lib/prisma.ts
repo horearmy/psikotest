@@ -1,5 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { AsyncLocalStorage } from "async_hooks";
+
+const prismaClientVersion = "6.19.3";
 
 const tenantStore = new AsyncLocalStorage<string | null>();
 
@@ -50,6 +52,13 @@ function createPrismaClient() {
              if (tenantId && typeof args.where === "object" && args.where && !GLOBAL_NULLABLE.has(model)) {
                args.where = { ...args.where, tenantId };
              }
+             // GLOBAL_NULLABLE (Assessment): findUnique tidak bisa diberi filter OR —
+             // cegah cross-tenant leak dengan post-query guard (tenant-owned & bukan punya tenant ini → "not found").
+             if (tenantId && GLOBAL_NULLABLE.has(model)) {
+               const result = (await query(args)) as { tenantId?: string | null } | null;
+               if (result && result.tenantId != null && result.tenantId !== tenantId) return null;
+               return result;
+             }
            }
            return query(args);
          },
@@ -58,6 +67,13 @@ function createPrismaClient() {
              const tenantId = tenantStore.getStore();
              if (tenantId && typeof args.where === "object" && args.where && !GLOBAL_NULLABLE.has(model)) {
                args.where = { ...args.where, tenantId };
+             }
+             if (tenantId && GLOBAL_NULLABLE.has(model)) {
+               const result = (await query(args)) as { tenantId?: string | null } | null;
+               if (result && result.tenantId != null && result.tenantId !== tenantId) {
+                 throw new Prisma.PrismaClientKnownRequestError("An operation failed because it depends on one or more records that were required but not found.", { code: "P2025", clientVersion: prismaClientVersion, meta: { modelName: model, argumentName: args.where } });
+               }
+               return result;
              }
            }
            return query(args);
