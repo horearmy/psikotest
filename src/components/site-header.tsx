@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, LayoutDashboard, LogOut, Menu, Sparkles, X } from "lucide-react";
+import { ChevronDown, LayoutDashboard, LogOut, Menu, Search, Sparkles, X } from "lucide-react";
 import { BackLogoutConfirm } from "./back-logout-confirm";
 import { NotificationBell } from "./notifications/notification-bell";
 
@@ -11,25 +11,27 @@ type NavChild = { href: string; label: string; desc?: string };
 
 const navSections: Array<{ href?: string; label: string; children?: NavChild[] }> = [
   { href: "/", label: "Beranda" },
+  { href: "/about", label: "Tentang Kami" },
   {
-    label: "Tes",
+    label: "Layanan",
     children: [
-      { href: "/assessment", label: "Katalog Tes", desc: "Semua instrumen psikotes online" },
-      { href: "/assessment/epps", label: "Tes EPPS", desc: "Personality • 225 pasangan • 15 kebutuhan" },
-      { href: "/assessment/ist-amthauer", label: "Tes IST", desc: "Kecerdasan struktural Amthauer" },
-      { href: "/assessment/pauli", label: "Tes Pauli", desc: "Ketelitian & daya tahan kerja" },
-      { href: "/pricing", label: "Harga & Paket", desc: "GRATIS, PRO, dan Enterprise" },
-    ],
-  },
-  {
-    label: "Platform",
-    children: [
-      { href: "/professional", label: "Klinis & Profesional", desc: "Layanan untuk psikolog & biro" },
+      { href: "/professional", label: "Klinis & Profesional", desc: "Biro psikologi, psikolog, asesor" },
       { href: "/organization", label: "Organisasi", desc: "Rekrutmen & asesmen klasikal/massal" },
       { href: "/dashboard", label: "Dashboard", desc: "Hasil, riwayat, dan laporan Anda" },
     ],
   },
-  { href: "/about", label: "Hubungi Kami" },
+  { href: "/#solusi", label: "Solusi" },
+  {
+    label: "Tes Psikologi",
+    children: [
+      { href: "/assessment", label: "Katalog Tes", desc: "Semua instrumen psikotes online" },
+      { href: "/assessment/pauli", label: "Tes Pauli", desc: "Ketelitian & daya tahan kerja" },
+      { href: "/assessment/ist-amthauer", label: "Tes IST", desc: "Kecerdasan struktural Amthauer" },
+      { href: "/assessment/epps", label: "Tes EPPS", desc: "Kepribadian • 225 pasangan" },
+    ],
+  },
+  { href: "/pricing", label: "Harga" },
+  { href: "/about", label: "Kontak" },
 ];
 
 export function SiteHeader() {
@@ -105,11 +107,14 @@ export function SiteHeader() {
               </>
             ) : (
               <>
-                <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+                <Link href="/assessment" aria-label="Cari tes psikologi" className="hidden h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700 sm:flex">
+                  <Search className="h-4 w-4" />
+                </Link>
+                <Button asChild variant="outline" size="sm" className="hidden rounded-full sm:inline-flex">
                   <Link href="/login">Masuk</Link>
                 </Button>
                 <Button asChild size="sm" className="hidden rounded-full px-5 shadow sm:inline-flex">
-                  <Link href="/assessment">Mulai Tes</Link>
+                  <Link href="/register">Daftar Gratis</Link>
                 </Button>
               </>
             )}
@@ -161,11 +166,11 @@ export function SiteHeader() {
                   </>
                 ) : (
                   <>
-                    <Button asChild variant="outline" size="sm" className="flex-1 rounded-full">
+                    <Button asChild size="sm" className="flex-1 rounded-full">
                       <Link href="/login" onClick={() => setOpen(false)}>Masuk</Link>
                     </Button>
                     <Button asChild size="sm" className="flex-1 rounded-full">
-                      <Link href="/assessment" onClick={() => setOpen(false)}>Mulai Tes</Link>
+                      <Link href="/register" onClick={() => setOpen(false)}>Daftar Gratis</Link>
                     </Button>
                   </>
                 )}

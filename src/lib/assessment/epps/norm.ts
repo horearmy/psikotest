@@ -6,10 +6,3 @@ export function percentileCategory(percentile: number): string {
   }
   return "Rata-rata";
 }
-
-// Norma persentil disimpan sebagai NormTable (population, rawScore -> percentile)
-// Placeholder: mapping raw 0-28 -> percentile via tabel, per skala
-export function rawToPercentile(_raw: number, _scale: string): number | null {
-  // Placeholder — isi via superadmin NormTable
-  return null;
-}

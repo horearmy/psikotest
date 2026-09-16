@@ -9,7 +9,8 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { Users, Building2, FileCheck, Clock, Award, ArrowRight, BookOpen, ClipboardList, BarChart3, ShieldCheck } from "lucide-react";
 import { isTrialTenant } from "@/lib/tenant-limits";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams?: Promise<{ demo?: string }> }) {
+  const sp = searchParams ? await searchParams : {};
   const session = await getSession();
   if (!session) redirect("/login");
 
@@ -35,7 +36,7 @@ export default async function DashboardPage() {
     ]);
   }
 
-  const isDemoUser = session.username === "demo";
+  const isDemoUser = sp.demo === "1";
   const isTrial = isTrialTenant(tenant);
   const pauliResults = isDemoUser ? [] : results.filter((r) => r.assessmentVersion.assessment.code === "PAULI" || r.assessmentVersion.assessment.slug === "pauli");
   const istResults = isDemoUser ? [] : results.filter((r) => r.assessmentVersion.assessment.code === "IST_AMTHAUER" || r.assessmentVersion.assessment.code === "IST" || r.assessmentVersion.assessment.slug === "ist-amthauer");

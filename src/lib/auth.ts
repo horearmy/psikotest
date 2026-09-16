@@ -82,3 +82,19 @@ export async function verifyToken(token: string): Promise<SessionUser | null> {
     return null;
   }
 }
+
+export async function signOauthHandoff(user: SessionUser): Promise<string> {
+  return signToken(user, { expiresIn: "60s", audience: "oauth_handoff" });
+}
+
+export async function verifyOauthHandoff(token: string): Promise<{ id: string; jti: string } | null> {
+  try {
+    const { payload } = await jwtVerify(token, secret, { audience: "oauth_handoff" });
+    const id = payload.id as string | undefined;
+    const jti = payload.jti as string | undefined;
+    if (!id || !jti) return null;
+    return { id, jti };
+  } catch {
+    return null;
+  }
+}

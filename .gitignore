@@ -43,6 +43,8 @@ next-env.d.ts
 
 # local
 dev.log
+dev2.log
+npm-dev.log
 dev.out
 dev.err
 .dev.pid

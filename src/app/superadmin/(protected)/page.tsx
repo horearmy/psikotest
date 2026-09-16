@@ -5,24 +5,33 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Building2, Users, FileText, Activity, DollarSign, Shield, TrendingUp, ArrowUpRight, Clock, Award, BarChart3 } from "lucide-react";
 
-export default async function SuperadminPage() {
-  const [tenantCount, userCount, assessmentCount, sessionCount, resultCount, tenants] = await Promise.all([
+export default async function SuperadminPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam || "1"));
+  const limit = 20;
+  const [tenantCount, userCount, assessmentCount, sessionCount, resultCount, tenantTotal, activeTenantCount, pendingTenantCount, tenants] = await Promise.all([
     prisma.tenant.count(),
     prisma.user.count(),
     prisma.assessment.count(),
     prisma.assessmentSession.count(),
     prisma.result.count(),
+    prisma.tenant.count(),
+    prisma.tenant.count({ where: { active: true } }),
+    prisma.tenant.count({ where: { status: "PENDING" } }),
     prisma.tenant.findMany({
       orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
       include: { _count: { select: { users: true, assessments: true, sessions: true } } },
     }),
   ]);
+  const totalPages = Math.max(1, Math.ceil(tenantTotal / limit));
 
   const tenantsByPlan = await prisma.tenant.groupBy({ by: ["plan"], _count: { id: true } });
   const sessionsByStatus = await prisma.assessmentSession.groupBy({ by: ["status"], _count: { id: true } });
   const recentTenants = tenants.slice(0, 5);
-  const activeTenants = tenants.filter((t) => t.active).length;
-  const pendingTenants = tenants.filter((t) => (t as unknown as { status?: string }).status === "PENDING").length;
+  const activeTenants = activeTenantCount;
+  const pendingTenants = pendingTenantCount;
 
   return (
     <div className="space-y-6">
@@ -240,7 +249,7 @@ export default async function SuperadminPage() {
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-900 text-white">
               <Building2 className="h-4 w-4" />
             </span>
-            Pelanggan Terkini — 5 Terbaru
+            Pelanggan Terkini — Halaman {page} / {totalPages}
           </CardTitle>
           <Button asChild size="sm" variant="outline" className="rounded-full">
             <Link href="/superadmin/tenants">Lihat Semua →</Link>
@@ -314,6 +323,13 @@ export default async function SuperadminPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>Total {tenantTotal} tenant • Page {page}/{totalPages} • {limit} per halaman</span>
+            <div className="flex gap-2">
+              {page > 1 && <Link href={`/superadmin?page=${page - 1}`} className="rounded-full border px-3 py-1.5 hover:bg-slate-50">← Prev</Link>}
+              {page < totalPages && <Link href={`/superadmin?page=${page + 1}`} className="rounded-full border bg-slate-900 px-3 py-1.5 text-white">Next →</Link>}
+            </div>
           </div>
         </CardContent>
       </Card>

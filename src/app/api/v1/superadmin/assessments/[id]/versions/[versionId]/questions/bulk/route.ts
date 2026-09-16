@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, logAudit } from "@/lib/api-guard";
 import Papa from "papaparse";
+import crypto from "crypto";
 
 const VALID_RESPONSE = new Set(["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "LIKERT", "RATING", "IMAGE_CHOICE", "MATRIX", "TEXT", "NUMERIC"]);
 
@@ -122,9 +123,10 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session, params) => {
       for (const row of toCreate) {
         let stimulusAssetId: string | null = null;
         if (row.stimulusUrl) {
-          const { isSafeStimulusUrl } = await import("@/lib/safe-url");
-          if (!isSafeStimulusUrl(row.stimulusUrl)) throw new Error(`Baris ${row.sequence}: stimulusUrl tidak valid atau host terblokir`);
-          const asset = await tx.stimulusAsset.create({ data: { key: `stim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, url: row.stimulusUrl, mimeType: "image/*" } });
+          const { assertResolvedStimulusUrl } = await import("@/lib/safe-url");
+          const check = await assertResolvedStimulusUrl(row.stimulusUrl);
+          if (!check.ok) throw new Error(`Baris ${row.sequence}: stimulusUrl tidak valid — ${check.reason}`);
+          const asset = await tx.stimulusAsset.create({ data: { key: `stim-${crypto.randomUUID()}`, url: row.stimulusUrl, mimeType: "image/*" } });
           stimulusAssetId = asset.id;
         }
 

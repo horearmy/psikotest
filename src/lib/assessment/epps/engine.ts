@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { EPPS_CONFIG } from "./config";
+import { EPPS_CONFIG, EPPS_DERIVED } from "./config";
 import { SCORING_KEY_V1, CONSISTENCY_PAIRS } from "./scoring-key";
 import { percentileCategory } from "./norm";
 
@@ -44,7 +44,7 @@ export function computeEPPS(input: ComputeEPPSInput): EPPSResult {
     redLineNumbers: EPPS_CONFIG.redLineNumbers,
     consistencyPairs: CONSISTENCY_PAIRS,
     threshold: EPPS_CONFIG.threshold,
-    totalS: EPPS_CONFIG.totalS,
+    totalS: EPPS_DERIVED.scoredTotal,
     maxS: EPPS_CONFIG.maxS,
     meanS: EPPS_CONFIG.meanS,
   };
@@ -152,7 +152,9 @@ export async function scoreEPPS(sessionId: string, scoringKeyOverride?: EPPSScor
     scoringKey?: EPPSScoringKey;
     redLine?: EPPSRedLine | null;
   };
-  const key = (scoringKeyOverride as EPPSScoringKey | undefined) ?? version.scoringKey ?? SCORING_KEY_V1;
+  // Jangan bunyikan fallback diam-diam: bila kunci DB/override tidak lengkap, biarkan
+  // undefined → computeEPPS memakai SCORING_KEY_V1 untuk aritmetika TAPI menandai needsReview.
+  const key = (scoringKeyOverride as EPPSScoringKey | undefined) ?? version.scoringKey ?? undefined;
   return computeEPPS({
     answers: session.answers.map((a) => ({ sequence: (a.question as unknown as { sequence: number }).sequence, response: a.response })),
     normTables: session.assessmentVersion.normTables as unknown as NormInput[],
@@ -162,5 +164,5 @@ export async function scoreEPPS(sessionId: string, scoringKeyOverride?: EPPSScor
 }
 
 export function validateTotal(total: number): boolean {
-  return total === EPPS_CONFIG.totalS;
+  return total === EPPS_DERIVED.scoredTotal;
 }

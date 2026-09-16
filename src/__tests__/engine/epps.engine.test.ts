@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { computeEPPS, type EPPSScoringKey } from "@/lib/assessment/epps/engine";
 import { EPPS_CONFIG } from "@/lib/assessment/epps/config";
 import { SCORING_KEY_V1, CONSISTENCY_PAIRS } from "@/lib/assessment/epps/scoring-key";
-import { percentileCategory, rawToPercentile } from "@/lib/assessment/epps/norm";
+import { percentileCategory } from "@/lib/assessment/epps/norm";
 
 const RED_LINES = EPPS_CONFIG.redLineNumbers as readonly number[];
 
@@ -151,8 +151,20 @@ describe("EPPS — norm helpers", () => {
     expect(percentileCategory(2)).toBe("Sangat Rendah");
   });
 
-  it("rawToPercentile placeholder → null", () => {
-    expect(rawToPercentile(15, "ACH")).toBeNull();
+  it("percentileCategory di luar range → Rata-rata", () => {
+    expect(percentileCategory(150)).toBe("Rata-rata");
+    expect(percentileCategory(-5)).toBe("Rata-rata");
+  });
+});
+
+describe("EPPS — integrity guard", () => {
+  it("scoringKey override dengan entri kosong → needsReview", () => {
+    const brokenKey: EPPSScoringKey = {
+      ...SCORING_KEY_V1 as unknown as EPPSScoringKey,
+      225: { A: "", B: "SUC" },
+    };
+    const r = computeEPPS({ answers: allA(), scoringKey: brokenKey });
+    expect(r.needsReview).toBe(true);
   });
 });
 

@@ -132,8 +132,13 @@ export default async function VerificationsPage({ searchParams }: { searchParams
                         <div className="flex items-center gap-2">
                           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-600 to-teal-700 text-xs font-bold text-white">{(v.tenant?.name ?? v.tenantId).slice(0, 1).toUpperCase()}</span>
                           <div>
-                            <div className="font-medium leading-none">{v.tenant?.name ?? v.tenantId}</div>
-                            <div className="text-xs text-slate-500">{v.tenant?.slug ?? "-"}</div>
+                            <div className="flex items-center gap-1.5 font-medium leading-none">
+                              {v.tenant?.name ?? v.tenantId}
+                              {v.notes?.includes("Google OAuth") && (
+                                <Badge variant="secondary" className="rounded-full bg-blue-50 text-blue-700 ring-1 ring-blue-200">Google</Badge>
+                              )}
+                            </div>
+                            <div className="mt-0.5 text-xs text-slate-500">{v.tenant?.slug ?? "-"}</div>
                           </div>
                         </div>
                       </td>
@@ -158,7 +163,7 @@ export default async function VerificationsPage({ searchParams }: { searchParams
           )}
           <div className="mt-3 flex items-start gap-2 rounded-xl bg-green-50 p-3 text-xs leading-relaxed text-green-700">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>Semua pendaftar perlu Setujui untuk aktif — FREE 45 trial, PRO/ENTERPRISE 176/225 penuh + email notifikasi. Tolak perlu alasan.</span>
+            <span>Semua pendaftar perlu Setujui untuk aktif — termasuk akun Google OAuth (email sudah diverifikasi oleh Google, tetap menunggu persetujuan admin). FREE 45 trial, PRO/ENTERPRISE 176/225 penuh + email notifikasi. Tolak perlu alasan.</span>
           </div>
         </CardContent>
       </Card>

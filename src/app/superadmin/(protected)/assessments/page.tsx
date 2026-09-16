@@ -5,11 +5,24 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { FileText, Layers, Sparkles, ArrowUpRight } from "lucide-react";
 
-export default async function AssessmentsPage() {
-  const assessments = await prisma.assessment.findMany({ orderBy: { createdAt: "desc" }, include: { category: true, tenant: true, _count: { select: { versions: true } } } });
-  const total = assessments.length;
-  const published = assessments.filter((a) => a.status === "PUBLISHED").length;
-  const draft = assessments.filter((a) => a.status === "DRAFT").length;
+export default async function AssessmentsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam || "1"));
+  const limit = 20;
+  const [total, assessments] = await Promise.all([
+    prisma.assessment.count(),
+    prisma.assessment.findMany({
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: { category: true, tenant: true, _count: { select: { versions: true } } },
+    }),
+  ]);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const [published, draft] = await Promise.all([
+    prisma.assessment.count({ where: { status: "PUBLISHED" } }),
+    prisma.assessment.count({ where: { status: "DRAFT" } }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -28,6 +41,7 @@ export default async function AssessmentsPage() {
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">● {total} asesmen</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-2.5 py-1 font-medium text-emerald-900">{published} Published</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">{draft} Draft</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">Page {page}/{totalPages}</span>
               </div>
             </div>
           </div>
@@ -103,6 +117,14 @@ export default async function AssessmentsPage() {
           </Card>
         ))}
         {assessments.length === 0 && <Card className="rounded-2xl border-dashed p-8 text-center text-sm text-slate-500">Belum ada assessment.</Card>}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span>Total {total} • Page {page}/{totalPages} • {limit} per halaman</span>
+        <div className="flex gap-2">
+          {page > 1 && <Link href={`/superadmin/assessments?page=${page - 1}`} className="rounded-full border px-3 py-1.5 hover:bg-slate-50">← Prev</Link>}
+          {page < totalPages && <Link href={`/superadmin/assessments?page=${page + 1}`} className="rounded-full border bg-slate-900 px-3 py-1.5 text-white">Next →</Link>}
+        </div>
       </div>
     </div>
   );

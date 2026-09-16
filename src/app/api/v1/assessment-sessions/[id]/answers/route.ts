@@ -8,7 +8,10 @@ export const POST = requireAuth()(async (req, session, params) => {
   const { questionId, response } = await req.json();
   if (!questionId) return NextResponse.json({ error: "questionId wajib" }, { status: 400 });
 
-  const sess = await prisma.assessmentSession.findFirst({ where: { id, userId: session.id } });
+  const sess = await prisma.assessmentSession.findFirst({
+    where: { id, userId: session.id },
+    include: { assessmentVersion: { select: { _count: { select: { questions: true } } } } },
+  });
   if (!sess) return NextResponse.json({ error: "Session tidak ditemukan" }, { status: 404 });
   if (sess.status !== "IN_PROGRESS") return NextResponse.json({ error: "Session tidak dalam progress" }, { status: 400 });
   if (sess.expiresAt && sess.expiresAt < new Date()) return NextResponse.json({ error: "Session expired" }, { status: 400 });
@@ -66,9 +69,9 @@ export const POST = requireAuth()(async (req, session, params) => {
   }).catch(() => {});
   prisma.assessmentSession.update({ where: { id }, data: { lastHeartbeatAt: new Date() } }).catch(() => {});
 
-  // Progress: hitung dari DB setelah upsert selesai (deterministik, tanpa race autosave)
-  // totalQ untuk EPPS 225, IST 176/45, PAULI 20 — ambil dari version._count jika ada, else 225
-  const totalQ = (sess as unknown as { assessmentVersion?: { _count?: { questions: number } } })?.assessmentVersion?._count?.questions ?? 225;
+  // Progress dari DB setelah upsert (deterministik, tanpa race autosave).
+  // totalQ asli dari versi asesmen (EPPS 225, IST 216, trial 55) — fallback 225 bila tidak terbaca.
+  const totalQ = sess.assessmentVersion?._count?.questions ?? 225;
   const answered = await prisma.answer.count({ where: { sessionId: id } });
   const progress = totalQ > 0 ? Math.min(100, Math.max(0, Math.round((answered / totalQ) * 100))) : 0;
   if (progress !== (sess.progress ?? 0)) {

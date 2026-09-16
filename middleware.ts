@@ -24,13 +24,18 @@ function clientIp(req: NextRequest) {
 }
 
 async function rateLimit(key: string, limit: number) {
-  // Try Redis sliding window first (Upstash), fallback to in-memory per-instance
+  // Fail-short di production: tanpa Redis bersama, rate-limit tidak bisa diandalkan lintas instance.
+  if (process.env.NODE_ENV === "production" && (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN)) {
+    return { allowed: false, remaining: 0, retryAfterSec: 60 };
+  }
   try {
     if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
       const { redisRateLimit } = await import("@/lib/redis");
-      return redisRateLimit(key, limit, 60);
+      return await redisRateLimit(key, limit, 60);
     }
-  } catch {}
+  } catch {
+    if (process.env.NODE_ENV === "production") return { allowed: false, remaining: 0, retryAfterSec: 60 };
+  }
   const now = Date.now();
   // cleanup expired buckets (prevent memory leak, run every call, efficient)
   for (const [k, v] of buckets) if (v.resetAt <= now) buckets.delete(k);
@@ -93,7 +98,7 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const ip = clientIp(req);
 
-  const PUBLIC_PATHS = ["/", "/login", "/register", "/superadmin/login", "/api/auth/login", "/api/auth/register", "/api/auth/superadmin-login", "/api/auth/demo"];
+  const PUBLIC_PATHS = ["/", "/login", "/register", "/superadmin/login", "/professional", "/pricing", "/api/auth/login", "/api/auth/register", "/api/auth/superadmin-login", "/api/auth/demo", "/auth/connect", "/auth/pending"];
   const isPublicApi = pathname.startsWith("/api/auth") && !pathname.startsWith("/api/auth/logout") && !pathname.startsWith("/api/auth/demo") && !pathname.startsWith("/api/auth/superadmin-login");
   const hasApiKey = !!req.headers.get("x-api-key") && pathname.startsWith("/api/v1/");
   const isPauliDemo = req.nextUrl.searchParams.get("demo") === "1" && pathname.startsWith("/assessment/pauli/report");
@@ -147,10 +152,15 @@ export async function middleware(req: NextRequest) {
     const { payload } = await jwtVerify(token, secret);
     const jti = (payload as Record<string, unknown>).jti as string | undefined;
     if (jti) {
+      const { denylistHas } = await import("@/lib/redis");
+      let denied = false;
       try {
-        const { denylistHas } = await import("@/lib/redis");
-        if (await denylistHas(jti)) throw new Error("denied");
-      } catch {}
+        denied = await denylistHas(jti);
+      } catch {
+        // Fail-short di production: jangan izinkan token yang tak bisa diverifikasi statusnya.
+        if (process.env.NODE_ENV === "production") throw new Error("denylist-unavailable");
+      }
+      if (denied) throw new Error("denied");
     }
     return ensureCsrfCookie(req, addSecurityHeaders(NextResponse.next()));
   } catch {
@@ -160,5 +170,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/dashboard/:path*", "/admin/:path*", "/assessment/:path*", "/assessment/pauli", "/assessment/pauli/:path*", "/professional/:path*", "/about/:path*", "/pricing/:path*", "/organization/:path*", "/superadmin/:path*", "/superadmin", "/superadmin/login", "/", "/login", "/register"],
+  matcher: ["/api/:path*", "/dashboard/:path*", "/admin/:path*", "/assessment/:path*", "/assessment/pauli", "/assessment/pauli/:path*", "/professional/:path*", "/about/:path*", "/pricing/:path*", "/organization/:path*", "/superadmin/:path*", "/superadmin", "/superadmin/login", "/auth/:path*", "/", "/login", "/register"],
 };

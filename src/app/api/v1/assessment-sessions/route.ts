@@ -13,10 +13,12 @@ export const POST = requireAuth()(async (req, session) => {
 
   // Trial gate: tenant trial/demo → gunakan 1.0-trial jika ada (IST 45 soal = 5 per subtes)
   let version: Awaited<ReturnType<typeof prisma.assessmentVersion.findFirst>> = null;
+  let tenantIsTrial = false;
   try {
     if (session.tenantId) {
       const tenant = await prisma.tenant.findUnique({ where: { id: session.tenantId } });
-      if (isTrialTenant(tenant)) {
+      tenantIsTrial = isTrialTenant(tenant);
+      if (tenantIsTrial) {
         const trialVersion = await prisma.assessmentVersion.findFirst({ where: { assessmentId: assessment.id, version: "1.0-trial", status: "PUBLISHED" } });
         if (trialVersion) {
           version = trialVersion;
@@ -57,10 +59,14 @@ export const POST = requireAuth()(async (req, session) => {
   // Check existing IN_PROGRESS only (don't resume COMPLETED)
   const existing = await prisma.assessmentSession.findFirst({
     where: { userId: session.id, assessmentVersion: { assessmentId: assessment.id }, status: "IN_PROGRESS" },
+    include: { assessmentVersion: { select: { version: true } } },
     orderBy: { startedAt: "desc" },
   });
   if (existing) {
-    if (existing.expiresAt && existing.expiresAt < new Date()) {
+    const expired = existing.expiresAt ? existing.expiresAt < new Date() : false;
+    const onTrialVersion = existing.assessmentVersion?.version === "1.0-trial";
+    if (expired || (!tenantIsTrial && onTrialVersion)) {
+      // Expired, atau tenant sudah upgrade (PRO) tapi masih punya sesi trial → jangan resume sesi trial
       await prisma.assessmentSession.update({ where: { id: existing.id }, data: { status: "EXPIRED" } });
     } else {
       return NextResponse.json({ session: existing, resumed: true });

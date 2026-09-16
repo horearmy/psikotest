@@ -108,6 +108,43 @@ describe("IST engine", () => {
     expect(r.dimensionScores.SE).toBe(1);
     expect(r.dimensionScores.RA).toBe(1);
   });
+it("GE dengan rubricMap — kunci cocok → poin sesuai mapping", () => {
+    const r = computeIST({
+      answers: [{ response: "Menggambarkan", metadata: { group: "GE" }, scoringReference: { rubricMap: { "menggambarkan": 2, "sebagian": 1, "tidak": 0 } } }],
+      dimensions: dims,
+      normTables: [],
+    });
+    expect(r.subtestRaw.GE).toBe(2);
+    expect(r.needsReview).toBe(false);
+  });
+
+  it("GE dengan rubricMap nilai 1 → 1 pts", () => {
+    const r = computeIST({
+      answers: [{ response: "Sebagian", metadata: { group: "GE" }, scoringReference: { rubricMap: { "tidak": 0, "sebagian": 1, "menggambarkan": 2 } } }],
+      dimensions: dims,
+      normTables: [],
+    });
+    expect(r.subtestRaw.GE).toBe(1);
+  });
+
+  it("GE dengan rubricMap outside 0/1/2 → needsReview=true", () => {
+    const r = computeIST({
+      answers: [{ response: "Luar", metadata: { group: "GE" }, scoringReference: { rubricMap: { "kunci": 3 } } }],
+      dimensions: dims,
+      normTables: [],
+    });
+    expect(r.needsReview).toBe(true);
+    expect(r.subtestRaw.GE).toBe(0);
+  });
+
+  it("GE response token tidak terpetakan tapi ada isi → needsReview", () => {
+    const r = computeIST({
+      answers: [{ response: "XYZ", metadata: { group: "GE" }, scoringReference: { rubricMap: { "aaa": 2 } } }],
+      dimensions: dims,
+      normTables: [],
+    });
+    expect(r.needsReview).toBe(true);
+  });
 });
 
 describe("IST classifySW", () => {

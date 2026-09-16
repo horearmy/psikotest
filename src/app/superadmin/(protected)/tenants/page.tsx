@@ -5,16 +5,21 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Building2, Users, Shield, TrendingUp, ArrowUpRight, Search } from "lucide-react";
 
-export default async function TenantsPage() {
-  const tenants = await prisma.tenant.findMany({
+export default async function TenantsPage({ searchParams }: { searchParams?: Promise<{ page?: string }> }) {
+  const sp = searchParams ? await searchParams : {};
+  const page = Math.max(1, parseInt(sp.page || "1", 10) || 1);
+  const take = 25;
+  const all = await prisma.tenant.findMany({
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { users: true, assessments: true, sessions: true } } },
   });
+  const tenants = all.slice((page - 1) * take, page * take);
 
-  const total = tenants.length;
-  const active = tenants.filter((t) => t.active).length;
-  const pending = tenants.filter((t) => (t as unknown as { status?: string }).status === "PENDING").length;
-  const byPlan = tenants.reduce<Record<string, number>>((acc, t) => {
+  const total = all.length;
+  const totalPages = Math.max(1, Math.ceil(total / take));
+  const active = all.filter((t) => t.active).length;
+  const pending = all.filter((t) => (t as unknown as { status?: string }).status === "PENDING").length;
+  const byPlan = all.reduce<Record<string, number>>((acc, t) => {
     acc[t.plan] = (acc[t.plan] ?? 0) + 1;
     return acc;
   }, {});
@@ -76,8 +81,8 @@ export default async function TenantsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{total ? (tenants.reduce((a, t) => a + t._count.users, 0) / total).toFixed(1) : "0"}</div>
-            <div className="mt-1 text-xs text-teal-100">User per tenant • Total {tenants.reduce((a, t) => a + t._count.users, 0)} user</div>
+            <div className="text-3xl font-bold">{total ? (all.reduce((a, t) => a + t._count.users, 0) / total).toFixed(1) : "0"}</div>
+            <div className="mt-1 text-xs text-teal-100">User per tenant • Total {all.reduce((a, t) => a + t._count.users, 0)} user</div>
           </CardContent>
         </Card>
         <Card className="border-green-100 shadow-sm">
@@ -105,7 +110,7 @@ export default async function TenantsPage() {
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-slate-900 text-white"><Building2 className="h-4 w-4" /></span>
             Daftar Pelanggan
           </CardTitle>
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600"><Search className="h-3 w-3" /> {total} tenant</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600"><Search className="h-3 w-3" /> {total} tenant • hal {page}/{totalPages}</span>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto rounded-xl border">
@@ -154,6 +159,13 @@ export default async function TenantsPage() {
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="mt-3 flex items-center justify-between text-sm">
+            <span className="text-slate-500">Halaman {page} dari {totalPages} • {total} total</span>
+            <div className="flex gap-2">
+              {page > 1 && <Link href={`/superadmin/tenants?page=${page - 1}`} className="rounded-full border px-3 py-1 hover:bg-slate-50">← Sebelumnya</Link>}
+              {page < totalPages && <Link href={`/superadmin/tenants?page=${page + 1}`} className="rounded-full border px-3 py-1 hover:bg-slate-50">Berikutnya →</Link>}
+            </div>
           </div>
         </CardContent>
       </Card>

@@ -1,11 +1,18 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { setAuthCookies } from "@/lib/auth-cookies";
+import { signOauthHandoff } from "@/lib/auth";
+import crypto from "crypto";
 import { decodeOAuthState, exchangeGoogleCode, fetchGoogleProfile, getGoogleConfig } from "@/lib/google-auth";
 
 function errRedirect(req: NextRequest, code: string) {
   return NextResponse.redirect(new URL(`/login?error=${code}`, req.url));
+}
+
+function pendingRedirect(req: NextRequest) {
+  const res = NextResponse.redirect(new URL("/auth/pending", req.url));
+  res.cookies.set("oauth_state", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
+  return res;
 }
 
 async function provisionGoogleUser(email: string, nameRaw: string | undefined, googleId: string) {
@@ -18,7 +25,7 @@ async function provisionGoogleUser(email: string, nameRaw: string | undefined, g
       const existingSlug = await prisma.tenant.findUnique({ where: { slug } });
       if (!existingSlug) break;
       slugAttempts++;
-      slug = baseSlug + "-" + Math.random().toString(36).slice(2, 6);
+      slug = baseSlug + "-" + crypto.randomUUID().slice(0, 8);
     } catch {
       break;
     }
@@ -32,25 +39,31 @@ async function provisionGoogleUser(email: string, nameRaw: string | undefined, g
       const existingUsername = await prisma.user.findFirst({ where: { username } });
       if (!existingUsername) break;
       usernameAttempts++;
-      username = usernameBase.slice(0, 22) + "." + Math.random().toString(36).slice(2, 4);
+      username = usernameBase.slice(0, 22) + "." + crypto.randomUUID().slice(0, 6);
     } catch {
       break;
     }
   }
 
-  const tenant = await prisma.tenant.create({
-    data: {
-      name: `${name}'s Workspace`,
-      slug,
-      plan: "FREE",
-      status: "ACTIVE",
-      active: true,
-      billingEmail: email,
-      limits: ({ trial: true, istMaxQuestions: 45, maxUsers: 3, maxSessions: 20 } as Record<string, unknown>) as never,
-    },
+  const tenant = await prisma.$transaction(async (tx) => {
+    const t = await tx.tenant.create({
+      data: {
+        name: `${name}'s Workspace`,
+        slug,
+        plan: "FREE",
+        status: "PENDING",
+        active: false,
+        billingEmail: email,
+        limits: ({ trial: true, istMaxQuestions: 45, maxUsers: 3, maxSessions: 20 } as Record<string, unknown>) as never,
+      },
+    });
+    await tx.verificationRequest.create({
+      data: { tenantId: t.id, plan: "FREE", status: "PENDING", notes: "Pendaftaran Google OAuth — email terverifikasi oleh Google" },
+    });
+    return t;
   });
 
-  return prisma.user.create({
+  const user = await prisma.user.create({
     data: {
       name,
       username,
@@ -58,9 +71,19 @@ async function provisionGoogleUser(email: string, nameRaw: string | undefined, g
       passwordHash: "!oauth-" + googleId,
       role: "PARTICIPANT",
       tenantId: tenant.id,
-      status: "ACTIVE",
+      status: "PENDING",
     },
   });
+
+  try {
+    const { sendEmail, superadminNotifyTemplate } = await import("@/lib/email");
+    if (process.env.SUPERADMIN_EMAIL) {
+      const admTpl = superadminNotifyTemplate(tenant.name, "FREE", email);
+      await sendEmail({ to: process.env.SUPERADMIN_EMAIL, subject: admTpl.subject, html: admTpl.html });
+    }
+  } catch {}
+
+  return user;
 }
 
 export async function GET(req: NextRequest) {
@@ -114,19 +137,22 @@ export async function GET(req: NextRequest) {
   }
 
   if (!user) return errRedirect(req, "user_not_found");
-  if (user.status === "PENDING") return errRedirect(req, "user_pending");
+  if (user.status === "PENDING") return pendingRedirect(req);
 
   if (user.tenantId) {
     const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId } }).catch(() => null);
     if (tenant) {
-      if (tenant.status === "PENDING") return errRedirect(req, "tenant_pending");
+      if (tenant.status === "PENDING") return pendingRedirect(req);
       if (tenant.status === "SUSPENDED") return errRedirect(req, "tenant_suspended");
       if (tenant.status === "REJECTED") return errRedirect(req, "tenant_rejected");
     }
   }
 
-  const authRes = NextResponse.redirect(new URL(decoded.next, req.url));
+  const handoff = await signOauthHandoff({ id: user.id, name: user.name, username: user.username, role: user.role, tenantId: user.tenantId });
+  const connectUrl = new URL("/auth/connect", req.url);
+  connectUrl.searchParams.set("next", decoded.next);
+  connectUrl.searchParams.set("sh", handoff);
+  const authRes = NextResponse.redirect(connectUrl);
   authRes.cookies.set("oauth_state", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 0 });
-  await setAuthCookies(authRes, { id: user.id, name: user.name, username: user.username, role: user.role, tenantId: user.tenantId });
   return authRes;
 }

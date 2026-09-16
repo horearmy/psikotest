@@ -30,8 +30,8 @@ const ERROR_MAP: Record<string, string> = {
   google_unverified: "Email Google belum terverifikasi — tidak dapat melanjutkan.",
   profile_fetch: "Gagal mengambil profil dari Google — silakan coba lagi.",
   provision_failed: "Gagal membuat akun baru dari Google — silakan daftar manual.",
-  user_pending: "Akun masih menunggu verifikasi superadmin.",
-  tenant_pending: "Organisasi/wilayah kerja masih menunggu verifikasi.",
+  user_pending: "Akun menunggu verifikasi superadmin. Setelah disetujui, masuk kembali lewat Google.",
+  tenant_pending: "Organisasi/wilayah kerja menunggu verifikasi superadmin. Coba lagi setelah disetujui.",
   tenant_suspended: "Organisasi/wilayah kerja ditangguhkan.",
   tenant_rejected: "Organisasi/wilayah kerja ditolak.",
 };
@@ -69,6 +69,7 @@ const PROMO_STATS = [
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [pendingLink, setPendingLink] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [keepLoggedIn, setKeepLoggedIn] = useState(true);
@@ -78,12 +79,49 @@ export default function LoginPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const errCode = params.get("error");
+    const sh = params.get("sh");
+    const social = params.get("social");
+    const next = params.get("next");
+    if (sh && social) {
+      window.history.replaceState({}, "", "/login");
+      void completeGoogleHandoff(sh, next);
+      return;
+    }
     if (errCode) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setError(ERROR_MAP[errCode] || `Terjadi kesalahan (${errCode})`);
+      setPendingLink(errCode === "user_pending" || errCode === "tenant_pending" || errCode === "google_unverified");
       window.history.replaceState({}, "", "/login");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function completeGoogleHandoff(sh: string, next: string | null) {
+    setGoogleLoading(true);
+    try {
+      const res = await fetch("/api/auth/social-handoff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+        body: JSON.stringify({ token: sh }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.pending) {
+          setError("Akun menunggu verifikasi superadmin. Setelah disetujui, masuk kembali lewat Google.");
+          setPendingLink(true);
+        } else {
+          setError(data.error || "Gagal menyelesaikan login Google — coba lagi.");
+        }
+        return;
+      }
+      const target = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+      router.replace(target);
+    } catch {
+      setError("Gagal menyelesaikan login Google — coba lagi.");
+    } finally {
+      setGoogleLoading(false);
+    }
+  }
 
   function getCsrf() {
     return document.cookie.split("; ").find((s) => s.trim().startsWith("csrf_token="))?.split("=")[1] ?? "";
@@ -141,14 +179,23 @@ export default function LoginPage() {
 
             <div className="relative">
               {/* Brand */}
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md">
-                  <Sparkles className="h-5 w-5" />
-                </span>
-                <span className="flex flex-col leading-none">
-                  <span className="bg-gradient-to-r from-emerald-700 to-teal-700 bg-clip-text text-lg font-bold tracking-tight text-transparent">Psikotest</span>
-                  <span className="text-[11px] tracking-widest text-green-500">PLATFORM</span>
-                </span>
+              <div>
+                <Link href="/" className="flex items-center gap-3" aria-label="Kembali ke Beranda">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md">
+                    <Sparkles className="h-5 w-5" />
+                  </span>
+                  <span className="flex flex-col leading-none">
+                    <span className="bg-gradient-to-r from-emerald-700 to-teal-700 bg-clip-text text-lg font-bold tracking-tight text-transparent">Psikotest</span>
+                    <span className="text-[11px] tracking-widest text-green-500">PLATFORM</span>
+                  </span>
+                </Link>
+                <Link
+                  href="/"
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Kembali ke Beranda
+                </Link>
               </div>
 
               {/* Heading — sesuai hierarki referensi */}
@@ -166,6 +213,11 @@ export default function LoginPage() {
                   className="mt-5 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600 shadow-sm"
                 >
                   {error}
+                  {pendingLink && (
+                    <Link href="/auth/pending" className="mt-1.5 inline-flex items-center gap-1 font-medium text-emerald-700 underline-offset-2 hover:underline">
+                      Lihat status verifikasi <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />{" "}
+                    </Link>
+                  )}
                 </div>
               )}
 

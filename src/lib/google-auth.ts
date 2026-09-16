@@ -25,11 +25,17 @@ export type GoogleProfile = {
   locale?: string;
 };
 
+export function resolveBaseUrl(reqBaseUrl: string): string {
+  const configured = process.env.BASE_URL?.trim().replace(/\/+$/, "");
+  return configured && /^https?:\/\//.test(configured) ? configured : reqBaseUrl;
+}
+
 export function getGoogleConfig(baseUrl: string): GoogleConfig | null {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   if (!clientId || !clientSecret) return null;
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${baseUrl}/api/auth/google/callback`;
+  const origin = resolveBaseUrl(baseUrl);
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${origin}/api/auth/google/callback`;
   return { clientId, clientSecret, redirectUri };
 }
 

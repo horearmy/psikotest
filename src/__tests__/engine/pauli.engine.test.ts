@@ -3,6 +3,9 @@ import { analyzePauli, intervalsFromPerformances } from "@/lib/assessment/pauli/
 import { DEFAULT_SCORING_PROFILE } from "@/lib/assessment/pauli/types";
 import { calcErrorRate, calcCorrectionRate, calcDeviationRate, calcSiQuadrants, categorizeHa, categorizePa, categorizeTr, categorizeSigma, categorizeTi, categorizeTp, categorizeSa, categorizeDib, categorizeSi, siKurangDetail, calcLQ, calcSpeedPerInterval, calcAverageSpeed } from "@/lib/assessment/pauli/scoring";
 import { resolveDenominator } from "@/lib/assessment/pauli/scoring";
+import { detectPatterns, calcRhythmLabel } from "@/lib/assessment/pauli/patterns";
+import { validateIntervals, validateGrandTotal } from "@/lib/assessment/pauli/validation";
+import type { PauliMetrics, PauliInterval } from "@/lib/assessment/pauli/types";
 
 const PERF_20 = [174, 146, 167, 161, 162, 170, 163, 165, 169, 181, 169, 187, 176, 160, 160, 158, 155, 162, 168, 165];
 
@@ -248,5 +251,173 @@ describe("Pauli scoring — unit helpers", () => {
   it("calcAverageSpeed default 60 menit", () => {
     expect(calcAverageSpeed(3000)).toBeCloseTo(50, 5);
     expect(calcAverageSpeed(3000, 30)).toBeCloseTo(100, 5);
+  });
+});
+
+describe("Pauli patterns — detectPatterns", () => {
+  function intervalsFrom(values: number[]): PauliInterval[] {
+    return values.map((v, i) => ({
+      intervalNumber: i + 1,
+      startSecond: i * 180,
+      endSecond: (i + 1) * 180,
+      performance: v,
+    }));
+  }
+
+  function metricsFrom(partial: Partial<PauliMetrics>): PauliMetrics {
+    return {
+      configuredIntervalCount: 20,
+      completedIntervalCount: 20,
+      missingIntervalCount: 0,
+      totalPerformance: 0,
+      meanPerformance: null,
+      sigma: 0,
+      sigmaCategory: null,
+      ha: null,
+      haCategory: null,
+      pa: null,
+      paCategory: null,
+      tr: null,
+      trCategory: null,
+      ti: null,
+      tiCategory: null,
+      tp: null,
+      tpCategory: null,
+      saPercent: null,
+      saCategory: null,
+      dibPercent: null,
+      dibCategory: null,
+      siQuadrants: { q1: null, q2: null, q3: null, q4: null, total: null },
+      siCategory: null,
+      pageCount: null,
+      medianPerformance: null,
+      minPerformance: null,
+      minPositions: [],
+      maxPerformance: null,
+      maxPositions: [],
+      high: null,
+      standardDeviation: null,
+      coefficientVariation: null,
+      slope: null,
+      firstPerformance: null,
+      lastPerformance: null,
+      changeAbsolute: null,
+      changePercent: null,
+      largestRise: null,
+      largestDrop: null,
+      meanAbsoluteChange: null,
+      earlyMean: null,
+      middleMean: null,
+      lateMean: null,
+      enduranceIndex: null,
+      earlyMean25: null,
+      lateMean25: null,
+      totalWrong: null,
+      errorRate: null,
+      totalCorrected: null,
+      correctionRate: null,
+      totalDeviationDistance: null,
+      meanDeviationDistance: null,
+      deviationRate: null,
+      initialResult: null,
+      earlyDrop: null,
+      peakPositions: [],
+      lowestPositions: [],
+      validationStatus: "VALID",
+      ...partial,
+    };
+  }
+
+  it("slope > 0.5 & cv < 20 → INCREASING", () => {
+    const patterns = detectPatterns(intervalsFrom(Array.from({ length: 20 }, (_, i) => 100 + i * 3)), metricsFrom({ slope: 0.8, coefficientVariation: 5 }));
+    expect(patterns.map((p) => p.code)).toContain("INCREASING");
+  });
+
+  it("slope 0.4 & cv rendah → MIXED dengan confidence 0.5", () => {
+    const patterns = detectPatterns(intervalsFrom(Array.from({ length: 20 }, (_, i) => 100 + (i % 2))), metricsFrom({ slope: 0.4, coefficientVariation: 2 }));
+    expect(patterns.map((p) => p.code)).toContain("MIXED");
+    const mixed = patterns.find((p) => p.code === "MIXED");
+    expect(mixed?.confidence).toBe(0.5);
+  });
+
+  it("kurang dari 2 nilai → pola kosong", () => {
+    expect(detectPatterns(intervalsFrom([100]), metricsFrom({ slope: 1 }))).toEqual([]);
+    expect(detectPatterns([], metricsFrom({}))).toEqual([]);
+  });
+
+  it("peak di posisi awal → EARLY_PEAK", () => {
+    const patterns = detectPatterns(intervalsFrom(Array.from({ length: 20 }, (_, i) => 100 + i)), metricsFrom({ slope: 0.1, coefficientVariation: 5, peakPositions: [2, 8] }));
+    expect(patterns.map((p) => p.code)).toContain("EARLY_PEAK");
+  });
+
+  it("calcRhythmLabel — semua branch", () => {
+    expect(calcRhythmLabel(null, null)).toBe("STABLE");
+    expect(calcRhythmLabel(25, 1)).toBe("FLUCTUATING");
+    expect(calcRhythmLabel(18, 0.1)).toBe("IRREGULAR");
+    expect(calcRhythmLabel(5, 0.8)).toBe("ACCELERATING");
+    expect(calcRhythmLabel(5, -0.8)).toBe("DECELERATING");
+    expect(calcRhythmLabel(5, 0.3)).toBe("STABLE");
+    expect(calcRhythmLabel(16, 0.3)).toBe("MIXED");
+  });
+});
+
+describe("Pauli validation — validateIntervals & validateGrandTotal", () => {
+  it("lebih dari intervalCount → INVALID dengan pesan", () => {
+    const intervals: PauliInterval[] = Array.from({ length: 21 }, (_, i) => ({
+      intervalNumber: i + 1,
+      startSecond: i * 180,
+      endSecond: (i + 1) * 180,
+      performance: 100,
+    }));
+    const r = validateIntervals(intervals);
+    expect(r.status).toBe("INVALID");
+    expect(r.errors.some((e) => e.includes("Interval melebihi"))).toBe(true);
+  });
+
+  it("intervalNumber invalid (0/duplikat) → error", () => {
+    const r = validateIntervals([
+      { intervalNumber: 0, startSecond: 0, endSecond: 180, performance: 100 },
+      { intervalNumber: 0, startSecond: 180, endSecond: 360, performance: 100 },
+    ]);
+    expect(r.status).toBe("INVALID");
+    expect(r.errors.some((e) => e.includes("intervalNumber invalid"))).toBe(true);
+    expect(r.errors.some((e) => e.includes("duplicate interval"))).toBe(true);
+  });
+
+  it("timestamp tidak sesuai durasi → WARNING", () => {
+    const intervals: PauliInterval[] = Array.from({ length: 20 }, (_, i) => ({
+      intervalNumber: i + 1,
+      startSecond: i * 180,
+      endSecond: (i + 1) * 180,
+      performance: 100,
+    }));
+    intervals[1] = { ...intervals[1], endSecond: 359 };
+    const r = validateIntervals(intervals);
+    expect(r.status).toBe("WARNING");
+    expect(r.warnings.some((w) => w.includes("timestamp mismatch"))).toBe(true);
+  });
+
+  it("semua nilai null → WARNING, completedCount 0", () => {
+    const intervals: PauliInterval[] = [1, 2, 3].map((i) => ({
+      intervalNumber: i,
+      startSecond: (i - 1) * 180,
+      endSecond: i * 180,
+      performance: null,
+      wrong: null,
+      corrected: null,
+    }));
+    const r = validateIntervals(intervals as PauliInterval[]);
+    expect(r.status).toBe("WARNING");
+    expect(r.completedCount).toBe(0);
+    expect(r.missingCount).toBe(20);
+  });
+
+  it("validateGrandTotal: cocok / tidak cocok / tidak tersedia", () => {
+    expect(validateGrandTotal(100, 100).status).toBe("MATCH");
+    const m = validateGrandTotal(100, 105);
+    expect(m.status).toBe("MISMATCH");
+    expect(m.difference).toBe(5);
+    expect(validateGrandTotal(100, null).status).toBe("NOT_AVAILABLE");
+    expect(validateGrandTotal(100, undefined).status).toBe("NOT_AVAILABLE");
   });
 });

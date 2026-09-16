@@ -38,6 +38,11 @@ function escapeHtml(str: string): string {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+function appUrl(path: string): string {
+  const base = process.env.BASE_URL || "https://psikotest.id";
+  return `${base.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 export function verificationEmailTemplate(tenantName: string, plan: string, status: string, reason?: string) {
   const safeName = escapeHtml(tenantName);
   const safePlan = escapeHtml(plan);
@@ -66,6 +71,6 @@ export function superadminNotifyTemplate(tenantName: string, plan: string, billi
   const safeEmail = billingEmail ? escapeHtml(billingEmail) : "";
   return {
     subject: `Pendaftar baru perlu verifikasi — ${safeName} (${safePlan})`,
-    html: `<p>Ada pendaftar baru <b>${safeName}</b> plan <b>${safePlan}</b> ${safeEmail ? `(${safeEmail})` : ""} menunggu verifikasi di <a href="/superadmin/verifications">/superadmin/verifications</a>.</p>`,
+    html: `<p>Ada pendaftar baru <b>${safeName}</b> plan <b>${safePlan}</b> ${safeEmail ? `(${safeEmail})` : ""} menunggu verifikasi di <a href="${appUrl("/superadmin/verifications")}">panel verifikasi</a>.</p>`,
   };
 }

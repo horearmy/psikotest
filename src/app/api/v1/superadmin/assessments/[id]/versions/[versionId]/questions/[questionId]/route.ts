@@ -2,6 +2,7 @@ import type { NextRequest} from "next/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, logAudit } from "@/lib/api-guard";
+import crypto from "crypto";
 
 const VALID_RESPONSE = new Set(["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "LIKERT", "RATING", "IMAGE_CHOICE", "MATRIX", "TEXT", "NUMERIC"]);
 const VALID_STIMULUS = new Set(["NONE", "TEXT", "IMAGE", "AUDIO", "VIDEO"]);
@@ -29,7 +30,10 @@ export const PATCH = requireAuth("SUPER_ADMIN")(async (req, session, params) => 
   let stimulusAssetId: string | null | undefined = undefined;
   if (stimulusUrl !== undefined) {
     if (stimulusUrl) {
-      const asset = await prisma.stimulusAsset.create({ data: { key: `stim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, url: String(stimulusUrl), mimeType: "image/*" } });
+      const { assertResolvedStimulusUrl } = await import("@/lib/safe-url");
+      const check = await assertResolvedStimulusUrl(String(stimulusUrl));
+      if (!check.ok) return NextResponse.json({ error: `stimulusUrl tidak valid: ${check.reason}` }, { status: 400 });
+      const asset = await prisma.stimulusAsset.create({ data: { key: `stim-${crypto.randomUUID()}`, url: String(stimulusUrl), mimeType: "image/*" } });
       stimulusAssetId = asset.id;
     } else {
       stimulusAssetId = null;

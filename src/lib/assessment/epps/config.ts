@@ -64,3 +64,14 @@ export const EPPS_CONFIG = {
 
 export type EPPS_SCALE = (typeof EPPS_CONFIG.scales)[number]["code"];
 export const EPPS_SCALES = EPPS_CONFIG.scales.map((s) => s.code) as EPPS_SCALE[];
+
+export const EPPS_DERIVED = {
+  redExcludedCount: EPPS_CONFIG.redLineNumbers.length,
+  scoredTotal: EPPS_CONFIG.itemCount - EPPS_CONFIG.redLineNumbers.length,
+} as const;
+
+if (EPPS_DERIVED.scoredTotal !== EPPS_CONFIG.totalS) {
+  throw new Error(
+    `EPPS config mismatch: totalS harus ${EPPS_DERIVED.scoredTotal} (225 - ${EPPS_DERIVED.redExcludedCount}) tapi dikonfigurasi ${EPPS_CONFIG.totalS}`
+  );
+}
