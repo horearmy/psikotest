@@ -17,6 +17,39 @@ type Props = {
   metadata?: Record<string, unknown> | null;
 };
 
+function NumericKeypad({ display, onChange }: { display: string; onChange: (v: unknown) => void }) {
+  const typeDigit = (d: string) => onChange((display + d).slice(0, 3));
+  const backspace = () => onChange(display.slice(0, -1));
+  const clear = () => onChange("");
+  const keys: Array<Array<string>> = [
+    ["1", "2", "3"],
+    ["4", "5", "6"],
+    ["7", "8", "9"],
+    ["C", "0", "⌫"],
+  ];
+  return (
+    <div tabIndex={0} onKeyDown={(e) => {
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); typeDigit(e.key); }
+      else if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); backspace(); }
+    }}>
+      <label className="mb-1 block text-xs font-medium text-slate-700">Jawaban angka — gunakan tombol numerik</label>
+      <div className="flex min-h-[52px] items-center justify-center rounded-xl border bg-slate-50 p-2 text-center text-2xl font-bold tabular-nums" aria-live="polite">{display ? display : <span className="text-sm font-normal text-slate-400">Ketik jawaban</span>}</div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {keys.flat().map((k) =>
+          k === "C" ? (
+            <button key={k} type="button" onClick={clear} className="flex min-h-[52px] items-center justify-center rounded-xl border border-red-100 bg-red-50 text-xs font-semibold text-red-600 active:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500" aria-label="Hapus semua">C</button>
+          ) : k === "⌫" ? (
+            <button key={k} type="button" onClick={backspace} className="flex min-h-[52px] items-center justify-center rounded-xl border bg-white text-lg text-slate-600 active:bg-red-50 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600" aria-label="Hapus satu digit">⌫</button>
+          ) : (
+            <button key={k} type="button" onClick={() => typeDigit(k)} className="flex min-h-[52px] items-center justify-center rounded-xl border bg-white text-xl font-semibold text-slate-800 active:bg-green-50 hover:bg-green-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600" aria-label={`Angka ${k}`}>{k}</button>
+          ),
+        )}
+      </div>
+      <p className="mt-2 text-center text-[11px] text-slate-400">Hanya angka — tombol keyboard 0-9, hapus: ⌫ / Delete</p>
+    </div>
+  );
+}
+
 export function QuestionRenderer({ prompt, responseType, options = [], stimulusType, stimulusUrl, stimulusAlt, questionId, value, onChange, metadata }: Props) {
   const uid = useId();
   const groupName = questionId ? `q-${questionId}` : `q-${uid}`;
@@ -25,6 +58,12 @@ export function QuestionRenderer({ prompt, responseType, options = [], stimulusT
   const eppsA = (metadata?.optionA as string) || (metadata?.itemNo ? "" : "");
   const eppsB = (metadata?.optionB as string) || "";
   const hasImageOptions = options.some((o) => o.imageUrl);
+  const group = (metadata?.group as string) ?? "";
+  const isNumericRAZR = responseType === "NUMERIC" && (group === "RA" || group === "ZR");
+  const toDigits = (v: unknown) => {
+    if (v === null || v === undefined || v === "") return "";
+    return String(v).replace(/\D/g, "");
+  };
   return (
     <div className="space-y-4">
       <h2 id={promptId} className="text-base sm:text-lg font-medium leading-relaxed">{prompt}</h2>
@@ -111,8 +150,14 @@ export function QuestionRenderer({ prompt, responseType, options = [], stimulusT
         </div>
       ) : responseType === "NUMERIC" ? (
         <div>
-          <label htmlFor={`num-${uid}`} className="mb-1 block text-xs font-medium text-slate-700">Jawaban angka</label>
-          <Input id={`num-${uid}`} type="number" inputMode="numeric" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.valueAsNumber)} className="h-11" />
+          {isNumericRAZR ? (
+            <NumericKeypad display={toDigits(value)} onChange={onChange} />
+          ) : (
+            <>
+              <label htmlFor={`num-${uid}`} className="mb-1 block text-xs font-medium text-slate-700">Jawaban angka</label>
+              <Input id={`num-${uid}`} type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} value={toDigits(value)} onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))} className="h-11" />
+            </>
+          )}
         </div>
       ) : (
         <div className="text-sm text-slate-500">Tipe {responseType} belum diimplementasikan</div>

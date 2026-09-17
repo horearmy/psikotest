@@ -42,15 +42,22 @@ export const POST = requireAuth()(async (req, session, params) => {
     create: { sessionId: id, questionId, response, answeredAt: new Date() },
   });
 
-  // TEXT GE → enqueue human review (await, jangan fire-and-forget)
   const meta = question.metadata as { scoringMode?: string } | null;
-  const scoringRef = question.scoringReference as { rubric?: string } | null;
+  const scoringRef = question.scoringReference as { rubric?: string; rubricMap?: Record<string, number> } | null;
   if (question.responseType === "TEXT" && (meta?.scoringMode === "ge_semantic" || scoringRef?.rubric)) {
+    // Auto-resolve via rubricMap bila jawaban cocok — agar tidak perlu review manusia
+    let autoScore: number | null = null;
+    if (scoringRef?.rubricMap) {
+      const rawVal = typeof response === "string" ? response : (response as { value?: string })?.value;
+      const norm = String(rawVal ?? "").trim().toLowerCase();
+      const mapped = Object.entries(scoringRef.rubricMap).find(([k]) => k.toLowerCase().trim() === norm)?.[1];
+      if (mapped != null && [0, 1, 2].includes(mapped)) autoScore = mapped;
+    }
     try {
       await prisma.humanReviewTask.upsert({
         where: { answerId: answer.id },
-        update: { status: "PENDING" },
-        create: { sessionId: id, questionId, answerId: answer.id, rubric: scoringRef?.rubric ?? null, status: "PENDING" },
+        update: autoScore != null ? { status: "RESOLVED", score: autoScore } : { status: "PENDING" },
+        create: { sessionId: id, questionId, answerId: answer.id, rubric: scoringRef?.rubric ?? null, status: autoScore != null ? "RESOLVED" : "PENDING", score: autoScore ?? undefined },
       });
     } catch (e) {
       if (process.env.NODE_ENV !== "production") console.error("[answers] humanReviewTask upsert failed", e instanceof Error ? e.message : String(e));

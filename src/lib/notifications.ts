@@ -55,7 +55,7 @@ export async function createBillingNotification(userId: string, tenantId: string
   return createNotification({ userId, tenantId, type: "BILLING", title: m.title, message: m.message, data: { orderId, plan, status }, priority: m.priority, category: plan, actionUrl: m.actionUrl });
 }
 
-export async function createAssessmentNotification(userId: string, tenantId: string | null, assessmentName: string, sessionId: string, meVariant?: string) {
+export async function createAssessmentNotification(userId: string, tenantId: string | null, assessmentName: string, assessmentSlug: string, sessionId: string, meVariant?: string) {
   return createNotification({
     userId,
     tenantId,
@@ -64,7 +64,24 @@ export async function createAssessmentNotification(userId: string, tenantId: str
     message: meVariant ? `Varian ${meVariant} dipilih secara acak. Sesi ${sessionId.slice(0, 8)} siap dikerjakan.` : `Sesi ${sessionId.slice(0, 8)} untuk ${assessmentName} siap.`,
     data: { sessionId, assessmentName, meVariant },
     priority: "MEDIUM",
-    actionUrl: `/assessment/${assessmentName.toLowerCase()}/session`,
+    actionUrl: `/assessment/${assessmentSlug}/session`,
+  });
+}
+
+export async function createResultReadyNotification(userId: string, tenantId: string | null, sessionId: string, resultId: string, assessmentName: string, requiresReview: boolean) {
+  const existing = await prisma.notification.findFirst({
+    where: { userId, type: "ASSESSMENT", data: { path: ["sessionId"], equals: sessionId } },
+  });
+  if (existing) return existing;
+  return createNotification({
+    userId,
+    tenantId,
+    type: "ASSESSMENT",
+    title: requiresReview ? `Hasil ${assessmentName} menunggu review` : `Hasil ${assessmentName} siap dilihat`,
+    message: requiresReview ? "Skor sementara tersedia — verifikasi manusia untuk jawaban GE sedang diproses." : `Skor akhir ${assessmentName} telah dihitung dan siap dilihat.`,
+    data: { sessionId, resultId },
+    priority: "MEDIUM",
+    actionUrl: `/results/${resultId}`,
   });
 }
 

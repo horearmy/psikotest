@@ -172,11 +172,18 @@ export default async function ResultPage({ params }: { params: Promise<{ id: str
   }
   const isIST = result.assessmentVersion.assessment.code === "IST_AMTHAUER" || result.assessmentVersion.assessment.code === "IST";
   if (isIST) {
+    const istMeta = result.metadata as { needsReview?: boolean; pendingReviewCount?: number };
+    const pendingGe = istMeta?.needsReview ? (istMeta.pendingReviewCount ?? 0) : 0;
     return (
       <div className="flex min-h-screen flex-col bg-[#f3f9f6]">
         <SiteHeader />
         <main className="w-full flex-1 px-4 py-6 sm:px-6">
           <div className="mx-auto w-full max-w-5xl">
+            {pendingGe > 0 && (
+              <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <span className="font-semibold">Menunggu review manusia untuk {pendingGe} jawaban GE.</span> Hasil sementara ditampilkan — skor GE (0/1/2) akan final diinput oleh reviewer dan laporan akan diperbarui.
+              </div>
+            )}
             <ISTProfessionalReport
               result={result as never}
               dimensions={result.dimensions as never}

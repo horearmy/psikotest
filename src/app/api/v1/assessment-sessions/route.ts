@@ -138,10 +138,6 @@ export const POST = requireAuth()(async (req, session) => {
   }
 
   await logAudit(session, "SESSION_CREATED", "ASSESSMENT_SESSION", { newData: { sessionId: created.id, assessmentSlug, meVariant } }, req as NextRequest);
-  try {
-    const { createAssessmentNotification } = await import("@/lib/notifications");
-    await createAssessmentNotification(session.id, session.tenantId, assessment.name, created.id, meVariant ?? undefined);
-  } catch {}
 
   return NextResponse.json({ session: created }, { status: 201 });
 });

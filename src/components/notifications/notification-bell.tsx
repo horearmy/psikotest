@@ -76,20 +76,25 @@ export function NotificationBell() {
 
   async function markAllRead() {
     await fetch("/api/v1/notifications/read-all", { method: "POST", headers: { "x-csrf-token": getCsrf() } });
-    setNotifs((prev) => prev.map((n) => ({ ...n, read: true })));
+    setNotifs([]);
     setUnread(0);
   }
 
   async function markOneRead(id: string) {
     await fetch(`/api/v1/notifications/${id}/read`, { method: "POST", headers: { "x-csrf-token": getCsrf() } });
-    setNotifs((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    setNotifs((prev) => prev.filter((n) => n.id !== id));
     setUnread((u) => Math.max(0, u - 1));
   }
+
+  const visible = notifs.filter((n) => !n.read);
 
   return (
     <div ref={ref} className="relative">
       <button
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) void fetchData();
+          setOpen(!open);
+        }}
         aria-label={`Notifikasi${unread ? `, ${unread} belum dibaca` : ""}`}
         className="group relative flex h-9 w-9 items-center justify-center rounded-full border border-green-200 bg-white text-slate-600 shadow-sm hover:bg-green-50 hover:text-green-700 hover:border-green-300 hover:shadow transition-all"
       >
@@ -134,7 +139,7 @@ export function NotificationBell() {
           </div>
 
           <CardContent className="max-h-[420px] overflow-y-auto p-2">
-            {notifs.length === 0 ? (
+            {visible.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-green-50 to-teal-50 text-green-600 border border-green-100">
                   <Sparkles className="h-6 w-6" />
@@ -145,7 +150,7 @@ export function NotificationBell() {
               </div>
             ) : (
               <div className="space-y-2">
-                {notifs.map((n) => {
+                {visible.map((n) => {
                   const cfg = typeConfig[n.type] ?? typeConfig.SYSTEM;
                   const Icon = cfg.icon;
                   const isBilling = n.type === "BILLING";

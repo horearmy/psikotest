@@ -8,8 +8,9 @@ import { BackLogoutConfirm } from "./back-logout-confirm";
 import { NotificationBell } from "./notifications/notification-bell";
 
 type NavChild = { href: string; label: string; desc?: string };
+type NavItem = { href?: string; label: string; children?: NavChild[] };
 
-const navSections: Array<{ href?: string; label: string; children?: NavChild[] }> = [
+const publicNavSections: NavItem[] = [
   { href: "/", label: "Beranda" },
   { href: "/about", label: "Tentang Kami" },
   {
@@ -34,9 +35,26 @@ const navSections: Array<{ href?: string; label: string; children?: NavChild[] }
   { href: "/about", label: "Kontak" },
 ];
 
+const appNavSections: NavItem[] = [
+  { href: "/dashboard", label: "Beranda" },
+  { href: "/dashboard/reports", label: "Hasil" },
+  { href: "/assessment", label: "Katalog Tes" },
+  {
+    label: "Tes Psikologi",
+    children: [
+      { href: "/assessment/pauli", label: "Tes Pauli", desc: "Ketelitian & daya tahan kerja" },
+      { href: "/assessment/ist-amthauer", label: "Tes IST", desc: "Kecerdasan struktural Amthauer" },
+      { href: "/assessment/epps", label: "Tes EPPS", desc: "Kepribadian • 225 pasangan" },
+    ],
+  },
+  { href: "/dashboard/billing", label: "Billing" },
+  { href: "/dashboard/profile", label: "Profil" },
+];
+
 export function SiteHeader() {
   const [session, setSession] = useState<{ name: string; role: string } | null>(null);
   const [open, setOpen] = useState(false);
+  const navSections = session ? appNavSections : publicNavSections;
 
   useEffect(() => {
     fetch("/api/auth/me", { credentials: "include" })
@@ -52,7 +70,7 @@ export function SiteHeader() {
       <BackLogoutConfirm isLoggedIn={!!session} />
       <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex shrink-0 items-center gap-3">
+          <Link href={session ? "/dashboard" : "/"} className="flex shrink-0 items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md">
               <Sparkles className="h-4 w-4" />
             </span>

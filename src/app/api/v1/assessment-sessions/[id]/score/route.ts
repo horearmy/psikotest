@@ -18,6 +18,13 @@ export const POST = requireAuth()(async (req, session, params) => {
     return NextResponse.json({ result: existing });
   }
   const result = await scoreAssessment(id);
+  // Notifikasi hasil — sekali per sesi (dedupe by sessionId), menggantikan notifikasi saat sesi dibuat
+  try {
+    const { createResultReadyNotification } = await import("@/lib/notifications");
+    const ver = await prisma.assessmentVersion.findUnique({ where: { id: sess.assessmentVersionId }, select: { assessment: { select: { name: true } } } });
+    const pendingReview = await prisma.humanReviewTask.count({ where: { sessionId: id, status: "PENDING" } });
+    await createResultReadyNotification(session.id, session.tenantId, id, result.id, ver?.assessment?.name ?? "Asesmen", pendingReview > 0);
+  } catch {}
   // Cek apakah masih ada pending review setelah scoring (GE 16 soal)
   const pendingReview = await prisma.humanReviewTask.count({ where: { sessionId: id, status: "PENDING" } });
   if (pendingReview > 0) {

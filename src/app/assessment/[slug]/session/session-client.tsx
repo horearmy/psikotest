@@ -54,6 +54,7 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
   const sectionTimerRef = useRef<NodeJS.Timeout | null>(null);
   const autosaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const seenSectionsRef = useRef<Set<string>>(new Set());
+  const initRanRef = useRef(false);
   const [meLockedIds, setMeLockedIds] = useState<Set<string>>(new Set());
   const [meVariant, setMeVariant] = useState<string | null>(null);
   const [meVariantImageUrl, setMeVariantImageUrl] = useState<string | null>(null);
@@ -92,6 +93,27 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
     } catch {}
   }, [meLockedIds, sessionId]);
 
+  // Seksi selesai → terkunci: tidak dapat dikunjungi/ubah jawaban lagi (mis. lanjut subtest IST)
+  const [lockedSections, setLockedSections] = useState<Set<string>>(new Set());
+  const [pendingLock, setPendingLock] = useState<{ targetIdx: number; from: Section; to: Section } | null>(null);
+  useEffect(() => {
+    if (!sessionId) return;
+    try {
+      const key = `locked-sections-${sessionId}`;
+      const raw = localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw) as string[];
+        queueMicrotask(() => setLockedSections(new Set(parsed)));
+      }
+    } catch {}
+  }, [sessionId]);
+  useEffect(() => {
+    if (!sessionId || lockedSections.size === 0) return;
+    try {
+      localStorage.setItem(`locked-sections-${sessionId}`, JSON.stringify([...lockedSections]));
+    } catch {}
+  }, [lockedSections, sessionId]);
+
   const isTrial = questions.length === 45;
   const currentQ = questions[idx];
   const currentSection = currentQ ? sections.find((s) => s.id === currentQ.sectionId) ?? null : null;
@@ -107,8 +129,10 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
     return sections.map((sec) => ({ section: sec, qs: m.get(sec.id) ?? [] }));
   })();
 
-  // Initialize session
+  // Initialize session — jalankan sekali saja (mencegah duplikasi sesi saat StrictMode double-mount)
   useEffect(() => {
+    if (initRanRef.current) return;
+    initRanRef.current = true;
     async function init() {
       const res = await fetch("/api/v1/assessment-sessions", {
         method: "POST",
@@ -256,6 +280,7 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
   const handleChange = (v: unknown) => {
     if (!currentQ) return;
     if (currentSection && sectionTimeLeft[currentSection.id] === 0) return;
+    if (currentSection && lockedSections.has(currentSection.id)) return;
     const qId = currentQ.id;
     const resp = v;
     setAnswers((prev) => {
@@ -284,15 +309,10 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
         return;
       }
       if (data.requiresReview) {
-        alert(`Menunggu review manusia untuk ${data.pending ?? ""} jawaban GE. Hasil sementara akan ditampilkan, skor GE 0/1/2 akan diinput reviewer.`);
         if (data.result?.id) {
           router.push(`/results/${data.result.id}`);
         } else {
-          // Fallback: buat result dulu walau pending, coba lagi
-          const retry = await fetch(`/api/v1/assessment-sessions/${sessionId}/score`, { method: "POST", headers: { "x-csrf-token": getCsrf() } });
-          const retryData = await retry.json().catch(() => ({}));
-          if (retryData.result?.id) router.push(`/results/${retryData.result.id}`);
-          else router.push("/dashboard");
+          router.push("/dashboard");
         }
         return;
       }
@@ -316,6 +336,16 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
     if (newIdx < 0 || newIdx >= sortedQuestions.length) return;
     const targetQ = sortedQuestions[newIdx];
     const targetSec = sections.find((s) => s.id === targetQ.sectionId);
+    // Seksi yang sudah dinyatakan selesai → terkunci, tidak bisa dikunjungi kembali
+    if (targetSec && lockedSections.has(targetSec.id)) {
+      alert(`Subtest ${targetSec.name} sudah terkunci — jawaban tidak dapat diubah atau dilihat kembali`);
+      return;
+    }
+    // Melanjutkan maju ke subtest lain → konfirmasi + kunci jawaban subtest sebelumnya
+    if (targetSec && currentSection && targetSec.id !== currentSection.id && targetSec.sequence > currentSection.sequence) {
+      setPendingLock({ targetIdx: newIdx, from: currentSection, to: targetSec });
+      return;
+    }
     // Lock check: if target section timer expired and user hasn't finished, block
     if (targetSec && sectionTimeLeft[targetSec.id] === 0) {
       const allAnswered = sortedQuestions.filter((q) => q.sectionId === targetSec.id).every((q) => answers[q.id] !== undefined);
@@ -346,63 +376,41 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
       <div className="mx-auto flex w-full max-w-6xl flex-1 gap-4 px-3 py-4 sm:px-6 sm:py-6">
         {/* Sidebar indicator red/green boxes */}
         <aside className="hidden w-64 shrink-0 flex-col gap-3 sm:flex">
-          <Card className="rounded-2xl">
+          <Card className="w-64 shrink-0 rounded-2xl">
             <CardContent className="p-3">
               <div className="text-xs font-semibold">Navigasi Soal — 1-{questions.length} {questions.length === 176 ? "(176 penuh)" : questions.length === 45 ? "(45 trial)" : ""}</div>
-              <div className="mt-1 text-[11px] text-slate-500">Hijau=terjawab • Merah=belum • Ungu=aktif • Abu=terkunci waktu habis</div>
-              {memoizedSectionGroups.map(({ section, qs }) => (
-                <div key={section.id} className="mt-3">
-                  <div className="flex items-center justify-between text-[11px] font-medium">
-                    <span>{section.sequence}. {section.name}</span>
-                    <span className="text-slate-400">{section.timeLimitSeconds ? `${Math.floor((sectionTimeLeft[section.id] ?? section.timeLimitSeconds) / 60)}:${String((sectionTimeLeft[section.id] ?? section.timeLimitSeconds) % 60).padStart(2, "0")}` : "—"}</span>
+              <div className="mt-1 text-[11px] text-slate-500">Hijau=terjawab • Merah=belum • Ungu=aktif • Abu=terkunci (waktu habis / subtest selesai)</div>
+              <div className="mt-2 max-h-[calc(100vh-16rem)] overflow-y-auto overscroll-contain pr-1">
+                {memoizedSectionGroups.map(({ section, qs }) => (
+                  <div key={section.id} className="mt-3">
+                    <div className="flex items-center justify-between text-[11px] font-medium">
+                      <span>{section.sequence}. {section.name}</span>
+                      <span className="text-slate-400">{section.timeLimitSeconds ? `${Math.floor((sectionTimeLeft[section.id] ?? section.timeLimitSeconds) / 60)}:${String((sectionTimeLeft[section.id] ?? section.timeLimitSeconds) % 60).padStart(2, "0")}` : "—"}</span>
+                    </div>
+                    {section.instructions && <div className="mt-1 rounded-lg bg-green-50 p-1.5 text-[11px] leading-relaxed text-green-700 line-clamp-2">{section.instructions}</div>}
+                    <div className="mt-1.5 grid grid-cols-5 gap-1">
+                      {qs.map((q) => {
+                        const globalIdx = sortedQuestions.findIndex((x) => x.id === q.id);
+                        const answered = answers[q.id] !== undefined;
+                        const isCurrent = globalIdx === idx;
+                        const locked = lockedSections.has(section.id) || (section.timeLimitSeconds !== null && (sectionTimeLeft[section.id] ?? 0) === 0 && !answered);
+                        return (
+                          <button
+                            key={q.id}
+                            onClick={() => navigateIdx(globalIdx)}
+                            disabled={locked}
+                            aria-label={`Soal ${globalIdx + 1} ${answered ? "(terjawab)" : "(belum)"}`}
+                            aria-current={isCurrent ? "step" : undefined}
+                            className={`flex h-7 items-center justify-center rounded-md text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${isCurrent ? "bg-green-600 text-white" : answered ? "bg-emerald-500 text-white" : locked ? "bg-slate-200 text-slate-400 cursor-not-allowed" : "bg-red-100 text-red-700 border border-red-200"}`}
+                          >
+                            {globalIdx + 1}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  {section.instructions && <div className="mt-1 rounded-lg bg-green-50 p-1.5 text-[11px] leading-relaxed text-green-700 line-clamp-2">{section.instructions}</div>}
-                  <div className="mt-1.5 grid grid-cols-5 gap-1">
-                    {qs.map((q) => {
-                      const globalIdx = sortedQuestions.findIndex((x) => x.id === q.id);
-                      const answered = answers[q.id] !== undefined;
-                      const isCurrent = globalIdx === idx;
-                      const locked = section.timeLimitSeconds !== null && (sectionTimeLeft[section.id] ?? 0) === 0 && !answered;
-                      return (
-                        <button
-                          key={q.id}
-                          onClick={() => navigateIdx(globalIdx)}
-                          disabled={locked}
-                          aria-label={`Soal ${globalIdx + 1} ${answered ? "(terjawab)" : "(belum)"}`}
-                          aria-current={isCurrent ? "step" : undefined}
-                          className={`flex h-7 items-center justify-center rounded-md text-[11px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${isCurrent ? "bg-green-600 text-white" : answered ? "bg-emerald-500 text-white" : locked ? "bg-slate-200 text-slate-400 cursor-not-allowed" : "bg-red-100 text-red-700 border border-red-200"}`}
-                        >
-                          {globalIdx + 1}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card className="rounded-2xl">
-            <CardContent className="p-3 text-xs">
-              <div className="font-semibold">Petunjuk Seksi</div>
-              {currentSection ? (
-                isMESection(currentSection) && meLockedIds.has(currentSection.id) ? (
-                  <div className="rounded-lg bg-amber-50 p-2 text-center text-[11px] font-medium text-amber-800">🔒 Petunjuk ME terkunci<br /><span className="font-normal text-amber-700">Daya ingat — tidak dapat dilihat lagi</span></div>
-                ) : (
-                  <div className="mt-1 space-y-1">
-                    <div className="font-medium text-green-700">{currentSection.name}</div>
-                    {currentSection.instructions ? <div className="whitespace-pre-wrap rounded-lg bg-slate-50 p-2 text-[11px] leading-relaxed">{currentSection.instructions}</div> : <div className="text-slate-500">Tidak ada petunjuk khusus</div>}
-                    {(() => {
-                      const img = getMeImageUrl(currentSection);
-                      if (img && isMESection(currentSection)) return <img src={img} alt="Petunjuk ME" className="mt-1 max-h-32 w-full rounded-lg border object-contain bg-white" />;
-                      return null;
-                    })()}
-                    {(currentSection.examples as unknown) != null && !isMESection(currentSection) && <div className="rounded-lg border bg-white p-2 text-[11px]"><div className="font-medium">Contoh:</div><pre className="mt-1 whitespace-pre-wrap text-[11px]">{JSON.stringify(currentSection.examples as unknown as object, null, 2)}</pre></div>}
-                    <div className="text-[11px] text-slate-500">Waktu: {currentSection.timeLimitSeconds ? `${Math.round(currentSection.timeLimitSeconds / 60)} menit` : "tanpa batas"}</div>
-                  </div>
-                )
-              ) : (
-                <div className="text-slate-500">—</div>
-              )}
+                ))}
+</div>
             </CardContent>
           </Card>
         </aside>
@@ -427,7 +435,7 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
             {sortedQuestions.map((q, i) => {
               const answered = answers[q.id] !== undefined;
               const sec = sections.find((s) => s.id === q.sectionId);
-              const locked = sec?.timeLimitSeconds !== null && (sec ? sectionTimeLeft[sec.id] : null) === 0 && !answered;
+              const locked = lockedSections.has(q.sectionId) || (sec?.timeLimitSeconds !== null && (sec ? sectionTimeLeft[sec.id] : null) === 0 && !answered);
               return (
                 <button
                   key={q.id}
@@ -490,15 +498,6 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
         const handleMeDismiss = () => {
           if (isME) {
             setMeLockedIds((prev) => new Set(prev).add(showInstructions.id));
-            // Notifikasi calm — ME terkunci
-            try {
-              const variant = meVariant ?? "ME";
-              void fetch("/api/v1/notifications", {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
-                body: JSON.stringify({ type: "ME_VARIANT", title: `Varian ${variant} terkunci`, message: `Petunjuk ME ${variant} telah terkunci. Gambar tidak dapat dilihat lagi — tes daya ingat dimulai.`, data: { variant, sectionId: showInstructions.id }, priority: "HIGH" }),
-              });
-            } catch {}
           }
           setShowInstructions(null);
         };
@@ -542,6 +541,49 @@ export function AssessmentSessionClient({ slug }: { slug: string }) {
             {isME && <div className="mt-2 text-center text-[11px] text-amber-600">Petunjuk ME hanya tampil sekali — tes daya ingat</div>}
           </div>
         </div>
+        );
+      })()}
+
+      {/* Lanjut subtest konfirmasi — kunci jawaban subtest sebelumnya */}
+      {pendingLock && (() => {
+        const from = pendingLock.from;
+        const secQs = sortedQuestions.filter((q) => q.sectionId === from.id);
+        const answeredCount = secQs.filter((q) => answers[q.id] !== undefined).length;
+        const missing = secQs.length - answeredCount;
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className="w-full max-w-lg rounded-2xl bg-white p-6">
+              <h3 className="font-semibold">Lanjut ke subtest berikutnya?</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                Anda akan beralih dari <b className="text-slate-800">{from.name}</b> ke{" "}
+                <b className="text-slate-800">{pendingLock.to.name}</b>. Setelah lanjut, jawaban pada{" "}
+                <b className="text-slate-800">{from.name}</b> akan <b className="text-red-600">terkunci</b> —
+                tidak dapat diubah, dilihat kembali, atau dikunjungi ulang.
+              </p>
+              <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed">
+                <div>
+                  Terjawab: <b>{answeredCount}/{secQs.length} soal</b> pada {from.name}
+                </div>
+                {missing > 0 && (
+                  <div className="mt-1 font-semibold text-amber-700">⚠ {missing} soal belum dijawab — akan dianggap tidak terjawab.</div>
+                )}
+                <div className="mt-1 text-slate-500">Periksa kembali jawaban Anda sebelum melanjutkan.</div>
+              </div>
+              <div className="mt-4 flex gap-2">
+                <Button variant="outline" className="flex-1" onClick={() => setPendingLock(null)}>Kembali, Periksa Jawaban</Button>
+                <Button
+                  className="flex-1 bg-green-600 hover:bg-green-700"
+                  onClick={() => {
+                    setLockedSections((prev) => new Set(prev).add(from.id));
+                    setIdx(pendingLock.targetIdx);
+                    setPendingLock(null);
+                  }}
+                >
+                  Kunci & Lanjut →
+                </Button>
+              </div>
+            </div>
+          </div>
         );
       })()}
 
