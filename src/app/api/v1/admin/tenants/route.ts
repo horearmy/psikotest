@@ -11,19 +11,18 @@ export const GET = requireAuth("SUPER_ADMIN")(async () => {
   });
 
   const tenantIds = tenants.map((t) => t.id);
-const [usersByRoleMap, sessionsByStatusMap, resultsMap] = await Promise.all([
-    prisma.user.groupBy({ by: ["role", "tenantId"], where: { tenantId: { in: tenantIds } }, _count: { id: true } as unknown as Record<string, unknown> }),
-    prisma.assessmentSession.groupBy({ by: ["status", "tenantId"], where: { tenantId: { in: tenantIds } }, _count: { id: true } as unknown as Record<string, unknown> }),
-    // @ts-expect-error Prisma groupBy _count type issue
-    prisma.result.groupBy({ by: ["tenantId"], where: { session: { tenantId: { in: tenantIds } } }, _count: { id: true } }),
+  const [usersByRoleMap, sessionsByStatusMap, resultsCounts] = await Promise.all([
+    prisma.user.groupBy({ by: ["role", "tenantId"], where: { tenantId: { in: tenantIds } }, _count: { id: true } }),
+    prisma.assessmentSession.groupBy({ by: ["status", "tenantId"], where: { tenantId: { in: tenantIds } }, _count: { id: true } }),
+    Promise.all(tenantIds.map(async (tenantId) => ({ tenantId, count: await prisma.result.count({ where: { session: { tenantId } } }) }))),
   ]);
 
   const enriched = tenants.map((t) => {
-    const usersByRole = usersByRoleMap.filter((g) => (g as Record<string, unknown>).tenantId === t.id) as unknown as { tenantId: string; _count: { id: number } }[];
-    const sessionsByStatus = sessionsByStatusMap.filter((g) => (g as Record<string, unknown>).tenantId === t.id) as unknown as { tenantId: string; status: string; _count: { id: number } }[];
-    const results = (resultsMap.find((r) => (r as Record<string, unknown>).tenantId === t.id) as unknown as { _count: { id: number } })?. _count.id ?? 0;
-    const completed = (sessionsByStatus.find((s) => (s as Record<string, unknown>).tenantId === t.id && (s as Record<string, unknown>).status === "SCORED") as unknown as { _count: { id: number } })?. _count.id ?? 0;
-    const totalSessions = sessionsByStatus.reduce((a: number, b: { _count: { id: number } }) => a + b._count.id, 0);
+    const usersByRole = usersByRoleMap.filter((g) => g.tenantId === t.id);
+    const sessionsByStatus = sessionsByStatusMap.filter((g) => g.tenantId === t.id);
+    const results = resultsCounts.find((r) => r.tenantId === t.id)?.count ?? 0;
+    const completed = sessionsByStatus.find((s) => s.status === "SCORED")?._count.id ?? 0;
+    const totalSessions = sessionsByStatus.reduce((a, b) => a + b._count.id, 0);
     return { ...t, metrics: { usersByRole, sessionsByStatus, results, completionRate: totalSessions ? Math.round((completed / totalSessions) * 100) : 0 } };
   });
 

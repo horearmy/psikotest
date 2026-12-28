@@ -9,8 +9,9 @@ export const GET = requireAuth()(async (req, session) => {
   const result = await prisma.result.findUnique({ where: { id: resultId }, include: { dimensions: { include: { dimension: true } }, session: true } });
   if (!result) return NextResponse.json({ error: "Result tidak ditemukan" }, { status: 404 });
   const isOwner = result.userId === session.id;
-  const isTenantAdmin = ["ADMIN", "MANAGER", "SUPER_ADMIN"].includes(session.role) && result.session?.tenantId === session.tenantId;
-  if (!isOwner && !isTenantAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const isSuperAdmin = session.role === "SUPER_ADMIN";
+  const isTenantAdmin = ["ADMIN", "MANAGER"].includes(session.role) && !!session.tenantId && result.session?.tenantId === session.tenantId;
+  if (!isOwner && !isSuperAdmin && !isTenantAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const recs = result.dimensions.map((d) => ({
     dimension: d.dimension.code,
