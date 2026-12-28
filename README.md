@@ -29,7 +29,9 @@ npm run dev
 
 ## Getting Started
 
-First, run the development server:
+Panduan lokal lengkap (env, DB, seed, port alternatif, akun demo, superadmin): [docs/QUICK_START_LOCAL.md](docs/QUICK_START_LOCAL.md)
+
+Run the development server:
 
 ```bash
 npm run dev
@@ -42,6 +44,14 @@ bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+If port 3000 is already used by another app, run:
+
+```bash
+npm run dev:3002
+```
+
+Then open [http://localhost:3002](http://localhost:3002).
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

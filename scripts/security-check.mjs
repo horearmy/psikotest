@@ -74,6 +74,20 @@ if (existsSync(envPath) && existsSync(examplePath)) {
   if (extra.length) info.push(`(info) .env punya key tambahan: ${extra.join(", ")}`);
 }
 
+// --- Check 3b: required keys must be non-empty in .env ---
+const requiredNonEmpty = ["DATABASE_URL", "AUTH_SECRET", "SUPERADMIN_SECRET"];
+if (existsSync(envPath)) {
+  const raw = readFileSync(envPath, "utf8");
+  for (const key of requiredNonEmpty) {
+    const m = raw.match(new RegExp("^" + key + "=\"?([^\"\n]*)\"?\\s*$", "m"));
+    const val = m ? m[1].trim() : "";
+    if (!m) errors.push(`.env: ${key} belum ada (wajib untuk menjalankan aplikasi)`);
+    else if (!val) errors.push(`.env: ${key} kosong (wajib diisi)`);
+  }
+} else {
+  warnings.push(".env belum ada. Salin dari .env.example lalu isi nilai wajib.");
+}
+
 // ── Check 4: staged file tidak mengandung secret pattern ──────────
 if (stagedFiles.length) {
   const suspicious = [];

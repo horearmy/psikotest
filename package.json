@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:3002": "next dev -p 3002",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -17,10 +18,12 @@
     "db:seed:epps:norma": "tsx prisma/seed-epps-norma.ts",
     "db:seed:ist:key": "tsx prisma/import-ist-answer-key.ts",
     "db:seed:ist:fa": "tsx prisma/seed-ist-fa-options.ts",
+    "db:seed:ist:wu": "tsx prisma/seed-ist-wu-options.ts",
     "security:check": "node scripts/security-check.mjs",
     "security:install-hooks": "node scripts/install-hooks.mjs"
   },
   "dependencies": {
+    "@prisma/client": "6.19.3",
     "@upstash/redis": "^1.38.3",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
@@ -45,7 +48,6 @@
     "uuid": "^11.1.1"
   },
   "devDependencies": {
-    "@prisma/client": "6.19.3",
     "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
