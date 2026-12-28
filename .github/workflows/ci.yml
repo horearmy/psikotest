@@ -10,8 +10,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: psikotest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d psikotest"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
     env:
-      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/psikotest"
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/psikotest?schema=public"
       AUTH_SECRET: "ci-dev-secret-not-for-production-123456!"
       SUPERADMIN_SECRET: "ci-superadmin-secret-not-for-production!"
       NEXT_TELEMETRY_DISABLED: "1"
@@ -31,6 +46,12 @@ jobs:
 
       - name: Generate Prisma Client
         run: npm run db:generate
+
+      - name: Apply database schema
+        run: npm run db:deploy
+
+      - name: Seed database
+        run: npm run db:seed
 
       - name: Lint
         run: npm run lint
