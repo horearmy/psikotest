@@ -114,7 +114,7 @@ export default function SuperadminLoginPage() {
               <label className="mb-2 block text-sm font-medium text-slate-300">Password</label>
               <div className="relative">
                 <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="w-full rounded-xl border border-slate-600 bg-slate-900/50 px-4 py-3 pr-12 text-white placeholder-slate-500 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500" />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+                <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
               </div>
             </div>
             {error && <div className="rounded-xl border border-red-800 bg-red-900/20 p-3 text-sm text-red-400">{error}</div>}
@@ -127,12 +127,12 @@ export default function SuperadminLoginPage() {
           <form onSubmit={(e) => { void handleMfa(e); }} className="space-y-5 rounded-2xl border border-slate-700 bg-slate-800/50 p-6 backdrop-blur">
             <div className="rounded-xl border border-emerald-800 bg-emerald-900/20 p-3 text-center text-sm text-emerald-400 flex items-center justify-center gap-2"><CheckCircle className="h-4 w-4" /> Kredensial terverifikasi</div>
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-300">Kode MFA (6 digit)</label>
-              <input type="text" inputMode="numeric" value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="000000" autoFocus className="w-full rounded-xl border border-slate-600 bg-slate-900/50 px-4 py-3 text-center text-lg tracking-[0.3em] text-white placeholder-slate-500 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500" />
-              <p className="mt-1 text-xs text-slate-500">Masukkan kode dari aplikasi autentikator jika MFA aktif.</p>
+              <label className="mb-2 block text-sm font-medium text-slate-300">Kode MFA (6 digit) / Backup Code</label>
+              <input type="text" value={mfaCode} onChange={(e) => setMfaCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 20))} placeholder="000000 atau XXXX-XXXX-XXXX" autoFocus className="w-full rounded-xl border border-slate-600 bg-slate-900/50 px-4 py-3 text-center text-lg tracking-[0.2em] text-white placeholder-slate-500 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500" />
+              <p className="mt-1 text-xs text-slate-500">Masukkan kode dari aplikasi autentikator, atau backup code sekali pakai.</p>
             </div>
             {error && <div className="rounded-xl border border-red-800 bg-red-900/20 p-3 text-sm text-red-400">{error}</div>}
-            <button type="submit" disabled={loading || mfaCode.length !== 6} className="w-full rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{loading ? "Memverifikasi..." : "Verifikasi MFA"}</button>
+            <button type="submit" disabled={loading || (mfaCode.replace(/-/g, "").length < 6)} className="w-full rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">{loading ? "Memverifikasi..." : "Verifikasi MFA"}</button>
             <button type="button" onClick={() => { setStep("secret"); setSecretKey(""); setMfaToken(""); setError(""); }} className="w-full text-center text-sm text-slate-500 hover:text-slate-300">Mulai dari awal</button>
           </form>
         )}

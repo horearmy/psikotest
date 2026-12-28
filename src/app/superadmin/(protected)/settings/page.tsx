@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 /* eslint-disable @next/next/no-img-element -- QR code base64 data URI, tidak bisa dioptimasi next/image */
 
 import { useEffect, useState } from "react";
@@ -18,21 +18,20 @@ export default function SettingsPage() {
   const [secret, setSecret] = useState("");
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [disableCode, setDisableCode] = useState("");
+  const [disabling, setDisabling] = useState(false);
 
   useEffect(() => {
     fetch("/api/v1/superadmin/mfa/setup", { headers: { "x-csrf-token": getCsrf() } })
       .then((r) => r.json())
-      .then((d) => {
-        if (d.enabled !== undefined) setEnabled(d.enabled);
-      })
+      .then((d) => setEnabled(!!d.enabled))
       .catch(() => {});
-    fetch("/api/v1/superadmin/mfa/setup", { method: "GET", headers: { "x-csrf-token": getCsrf() } } as RequestInit)
-      .then((r) => r.json())
-      .then((d) => setEnabled(!!d.enabled));
   }, []);
 
   async function setup() {
     setMsg("");
+    setBackupCodes([]);
     const res = await fetch("/api/v1/superadmin/mfa/setup", { method: "POST", headers: { "x-csrf-token": getCsrf() } });
     const data = await res.json();
     if (res.ok) { setQr(data.qr); setSecret(data.secret); }
@@ -48,8 +47,40 @@ export default function SettingsPage() {
       body: JSON.stringify({ token: code, secret: secret || undefined }),
     });
     const data = await res.json();
-    setMsg(res.ok ? "MFA aktif!" : data.error);
-    if (res.ok) setEnabled(true);
+    if (res.ok) {
+      setEnabled(true);
+      setMsg("MFA aktif!");
+      setBackupCodes(Array.isArray(data.backupCodes) ? data.backupCodes : []);
+      setCode("");
+      setQr("");
+      setSecret("");
+    } else {
+      setMsg(data.error || "Verifikasi gagal");
+    }
+  }
+
+  async function disable(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg("");
+    setDisabling(true);
+    try {
+      const res = await fetch("/api/v1/superadmin/mfa/disable", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-csrf-token": getCsrf() },
+        body: JSON.stringify({ code: disableCode }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setEnabled(false);
+        setDisableCode("");
+        setBackupCodes([]);
+        setMsg("MFA dinonaktifkan.");
+      } else {
+        setMsg(data.error || "Gagal menonaktifkan MFA");
+      }
+    } finally {
+      setDisabling(false);
+    }
   }
 
   return (
@@ -66,7 +97,7 @@ export default function SettingsPage() {
             <p className="text-sm text-green-200">Kelola MFA / Passkey ala DTMS • Enterprise security</p>
             <div className="mt-2 flex flex-wrap gap-2 text-xs">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">● {enabled === null ? "Memuat..." : enabled ? "MFA Aktif" : "MFA Nonaktif"}</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">TOTP • WebAuthn siap</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 backdrop-blur">TOTP • Backup code • WebAuthn siap</span>
             </div>
           </div>
         </div>
@@ -81,8 +112,8 @@ export default function SettingsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-lg font-bold">{enabled === null ? "Memuat..." : enabled ? "Aktif ✅" : "Nonaktif"}</div>
-            <div className="text-xs text-slate-600">{enabled ? "Login step-3 akan minta kode 6 digit" : "Belum aktif — generate QR untuk mengaktifkan"}</div>
+            <div className="text-lg font-bold">{enabled === null ? "Memuat..." : enabled ? "Aktif" : "Nonaktif"}</div>
+            <div className="text-xs text-slate-600">{enabled ? "Login step-3 akan minta kode 6 digit / backup code" : "Belum aktif — generate QR untuk mengaktifkan"}</div>
           </CardContent>
         </Card>
         <Card className="rounded-2xl border-green-100 shadow-sm">
@@ -92,7 +123,7 @@ export default function SettingsPage() {
               Authenticator
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-xs text-slate-600">Google Authenticator / Authy • Scan QR di bawah</CardContent>
+          <CardContent className="text-xs text-slate-600">Google Authenticator / Authy — Scan QR di bawah</CardContent>
         </Card>
         <Card className="rounded-2xl border-teal-100 shadow-sm">
           <CardHeader className="pb-2">
@@ -116,17 +147,38 @@ export default function SettingsPage() {
         <CardContent className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void setup()} className="rounded-full">Generate QR & Secret</Button>
-            {enabled !== null && <span className="inline-flex items-center rounded-full bg-slate-50 px-3 py-1 text-xs text-slate-600">Status: {enabled ? "Aktif ✅" : "Nonaktif"}</span>}
+            {enabled !== null && <span className="inline-flex items-center rounded-full bg-slate-50 px-3 py-1 text-xs text-slate-600">Status: {enabled ? "Aktif" : "Nonaktif"}</span>}
           </div>
           {secret && <div className="rounded-xl border bg-slate-50 p-3 text-xs break-all">Secret: <code className="font-mono font-bold text-green-700">{secret}</code></div>}
           {qr && <img src={qr} alt="QR" className="h-48 w-48 rounded-2xl border shadow-sm" />}
-          {/* qr = data URI base64 dari TOTP library */}
           <form onSubmit={(e) => { void verify(e); }} className="flex flex-wrap gap-2">
             <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" className="max-w-[140px] rounded-xl" />
             <Button type="submit" variant="outline" className="rounded-full">Verifikasi & Aktifkan</Button>
           </form>
-          {msg && <div className={`rounded-xl p-3 text-sm ${msg.includes("aktif") || msg.includes("Aktif") ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{msg}</div>}
-          <div className="rounded-xl bg-green-50 p-3 text-xs leading-relaxed text-green-700">Scan QR dengan Google Authenticator / Authy. Setelah aktif, login superadmin akan minta kode 6 digit di step 3.</div>
+
+          {backupCodes.length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <p className="mb-2 text-sm font-semibold text-amber-800">Backup codes (simpan sekarang, hanya ditampilkan sekali):</p>
+              <div className="grid grid-cols-2 gap-2 font-mono text-sm text-amber-900">
+                {backupCodes.map((c) => <div key={c} className="rounded bg-white px-2 py-1 border border-amber-100">{c}</div>)}
+              </div>
+              <p className="mt-2 text-xs text-amber-700">Setiap kode hanya bisa dipakai sekali. Simpan di tempat aman.</p>
+            </div>
+          )}
+
+          {msg && <div className={`rounded-xl p-3 text-sm ${msg.toLowerCase().includes("aktif") && !msg.toLowerCase().includes("nonaktif") ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{msg}</div>}
+          <div className="rounded-xl bg-green-50 p-3 text-xs leading-relaxed text-green-700">Scan QR dengan Google Authenticator / Authy. Setelah aktif, login superadmin akan minta kode 6 digit atau backup code di step 3.</div>
+
+          {enabled && (
+            <form onSubmit={(e) => { void disable(e); }} className="space-y-2 rounded-xl border border-red-100 bg-red-50/50 p-4">
+              <p className="text-sm font-medium text-red-700">Nonaktifkan MFA</p>
+              <p className="text-xs text-red-600">Masukkan kode TOTP saat ini untuk konfirmasi. Backup codes juga akan dihapus.</p>
+              <div className="flex flex-wrap gap-2">
+                <Input value={disableCode} onChange={(e) => setDisableCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Kode TOTP" className="max-w-[140px] rounded-xl" />
+                <Button type="submit" variant="outline" className="rounded-full border-red-200 text-red-700 hover:bg-red-50" disabled={disabling || disableCode.length !== 6}>{disabling ? "Memproses..." : "Nonaktifkan MFA"}</Button>
+              </div>
+            </form>
+          )}
         </CardContent>
       </Card>
 

@@ -1,7 +1,23 @@
 import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/api-guard";
+import { requireAuth, logAudit } from "@/lib/api-guard";
 import * as OTPAuth from "otpauth";
+import crypto from "crypto";
+
+function hashBackupCode(code: string): string {
+  const key = process.env.AUTH_SECRET ?? "";
+  return crypto.createHmac("sha256", key).update(code.trim().toUpperCase()).digest("hex");
+}
+
+function generateBackupCodes(count = 10): string[] {
+  const codes: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const raw = crypto.randomBytes(6).toString("hex").toUpperCase();
+    codes.push(`${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`);
+  }
+  return codes;
+}
 
 export const POST = requireAuth("SUPER_ADMIN")(async (req, session) => {
   const { token, secret } = await req.json();
@@ -27,8 +43,16 @@ export const POST = requireAuth("SUPER_ADMIN")(async (req, session) => {
   if (delta === null) return NextResponse.json({ error: "Kode salah" }, { status: 401 });
 
   if (secret) {
-    await prisma.user.update({ where: { id: session.id }, data: { totpSecret: secretToUse, totpEnabled: true } });
+    const backupCodes = generateBackupCodes(10);
+    const hashed = backupCodes.map(hashBackupCode);
+    await prisma.user.update({
+      where: { id: session.id },
+      data: { totpSecret: secretToUse, totpEnabled: true, totpBackupCodes: hashed, totpEnabledAt: new Date() },
+    });
+    await logAudit(session, "MFA_ENABLED", "USER", { newData: { entityId: session.id, totpEnabled: true, backupCodesCount: backupCodes.length } }, req as unknown as NextRequest);
+    return NextResponse.json({ success: true, backupCodes });
   }
 
+  await logAudit(session, "MFA_VERIFIED", "USER", { newData: { entityId: session.id } }, req as unknown as NextRequest);
   return NextResponse.json({ success: true });
 });

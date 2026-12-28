@@ -86,8 +86,10 @@ model User {
   role         Role     @default(PARTICIPANT)
   tenantId     String?
   status       UserStatus @default(ACTIVE)
-  totpSecret   String?
-  totpEnabled  Boolean  @default(false)
+  totpSecret      String?
+  totpEnabled     Boolean   @default(false)
+  totpBackupCodes String[]  @default([])
+  totpEnabledAt   DateTime?
   webauthnCredentials Json?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
