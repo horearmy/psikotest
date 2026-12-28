@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
+  output: "standalone",
+  serverExternalPackages: ["exceljs"],
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],
   },
